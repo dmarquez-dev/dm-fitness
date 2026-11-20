@@ -7,8 +7,10 @@ layer, and a client health page that shows what the API returns.
 ## Prerequisites
 
 - **.NET SDK 10.** `global.json` pins `10.0.400` with `rollForward: latestPatch`.
-- **Node.js.** Use Node 24 LTS or Node 26. jsdom 31 and Vitest 5 warn about engines outside
-  Node 22, 24 and 26.
+- **Node.js.** Use Node 24 LTS or Node 26, and on Node 24 use 24.15.0 or later. jsdom 31
+  declares engines `^22.22.2 || ^24.15.0 || >=26.0.0` and Vitest 5 declares
+  `^22.12.0 || ^24.0.0 || >=26.0.0`, so npm warns on Node 24 below 24.15.0, Node 22 below
+  22.22.2, Node 23 and 25, and anything older.
 - **SQL Server**, as the local named instance `localhost\Dev`. It is needed only for the readiness
   check (`/health/ready`). Building, the test suites and `/health` run without it.
 - **Playwright's Chromium**, for `npm run test:e2e`. Install it once with
