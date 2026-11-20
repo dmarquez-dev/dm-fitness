@@ -1,0 +1,51 @@
+{
+  "id": "20261120-0335-foundation",
+  "name": "foundation",
+  "scope": "standard",
+  "status": "MERGED",
+  "pushed": true,
+  "brief": "Foundation for dm-fitness. A .NET 10 clean-architecture API (src/DMFitness.Domain, Application, Infrastructure, Web, with src/DMFitness.sln) with DDD building blocks and a hand-rolled CQRS dispatcher and validation behavior, using no mediator package. GET /health is served through the query pipeline. GET /health/ready adds an EF Core SQL Server check against localhost\\Dev, through a DbContext with no tables. ProblemDetails, OpenAPI, CORS for the dev client, Key Vault added only when configured, and inert Application Insights. Unit and WebApplicationFactory integration tests run with no SQL Server or Azure. The React + Vite + TypeScript client uses TanStack Query and TanStack Router to render the API's health, with Vitest tests and a Playwright e2e that stubs the API. README and CLAUDE.md give the commands. Six tasks run as two serial chains (T1-T3 .NET, T4-T5 client), then T6 docs and the no-identity census. Auth is deferred to DM Auth SSO.",
+  "started": "2026-11-20T03:35:40Z",
+  "ended": null,
+  "parent": null,
+  "children": [],
+  "runs": [
+    {
+      "phase": "discuss",
+      "cc": "a162665b-d05d-44c4-b153-b6afdbfff12f",
+      "sir": "1.0.49",
+      "started": "2026-11-20T03:35:40Z",
+      "ended": "2026-11-20T03:42:25Z",
+      "outcome": "complete"
+    },
+    {
+      "phase": "spec",
+      "cc": "833c136a-605c-4699-a32d-cbe52644f3d3",
+      "sir": "1.0.49",
+      "started": "2026-11-20T03:57:09Z",
+      "ended": "2026-11-20T04:47:42Z",
+      "outcome": "complete"
+    },
+    {
+      "phase": "implement",
+      "cc": "52356356-a9ca-4345-9f92-874e46daf4c2",
+      "sir": "1.0.49",
+      "started": "2026-11-20T16:31:35Z",
+      "ended": "2026-11-20T19:05:24Z",
+      "outcome": "complete"
+    },
+    {
+      "phase": "review",
+      "cc": "92223fba-6874-43fa-abdb-0dea07ffbb07",
+      "sir": "1.0.49",
+      "started": "2026-11-20T19:08:32Z",
+      "ended": "2026-11-20T20:08:47Z",
+      "outcome": "complete"
+    }
+  ],
+  "metrics": {
+    "userInteractions": 1,
+    "escalationsRaised": 1,
+    "reviewRounds": 0
+  }
+}
