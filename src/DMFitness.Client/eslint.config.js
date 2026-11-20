@@ -4,7 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import tseslint from 'typescript-eslint'
 
-const internal = (dir) => `^(\.{1,2}/)+${dir}(/|$)`
+const internal = (dir) => `^(\\.{1,2}/)+${dir}(/|$)`
 
 export default defineConfig([
   globalIgnores(['dist', 'coverage', 'playwright-report', 'test-results']),
