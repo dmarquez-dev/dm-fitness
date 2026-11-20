@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Test output
+coverage/
+playwright-report/
+test-results/
+
+# Local environment overrides
+.env.local
+.env.*.local
+
+# Logs
+*.log
