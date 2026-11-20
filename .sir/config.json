@@ -2,5 +2,25 @@
   "$comment": "Overrides sir-sdlc's documented defaults for this repository. Only the keys present here override; everything else uses the documented default. The branch prefix names the actor, not the framework, so the branch namespace survives a change of tooling. See the Configuration section of the sir-sdlc README.",
   "git": {
     "branchPrefix": "agent/"
+  },
+  "disciplines": {
+    "$comment": "Fragments come from the user's shared conventions repository, a sibling of this one. Paths are relative to the main checkout's root.",
+    "backend": [
+      "../dm-conventions/backend/backend-conventions.md",
+      "../dm-conventions/backend/dotnet-format.md",
+      "../dm-conventions/backend/dotnet-guidelines.md"
+    ],
+    "architecture": [
+      "../dm-conventions/architecture/architecture-decisions.md"
+    ],
+    "frontend": [
+      "../dm-conventions/frontend/frontend-conventions.md",
+      "../dm-conventions/frontend/react-format.md",
+      "../dm-conventions/frontend/react-guidelines.md"
+    ],
+    "test": [
+      "../dm-conventions/testing/vitest-guidelines.md",
+      "../dm-conventions/testing/playwright-guidelines.md"
+    ]
   }
 }

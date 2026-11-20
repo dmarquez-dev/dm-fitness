@@ -1,0 +1,100 @@
+# frozen: 20261120-0335-foundation, Gate 2
+#
+# HTTP surface implemented by T3 (DMFitness.Web) and consumed by T4 (client API module and health
+# page) and T5 (Playwright stubs). Declarations only.
+#
+# Dev base URL: http://localhost:5080 (the first profile in src/DMFitness.Web/Properties/launchSettings.json,
+# plain HTTP, ASPNETCORE_ENVIRONMENT=Development). The client reaches it cross-origin from
+# http://localhost:5173, so these endpoints are called with CORS:
+#   - Allowed origins come from configuration "Cors:AllowedOrigins" (string array). Development
+#     configuration holds exactly ["http://localhost:5173"].
+#   - A preflight (OPTIONS with Origin and Access-Control-Request-Method: GET) from an allowed origin
+#     gets Access-Control-Allow-Origin equal to that origin. From any other origin the response carries
+#     no Access-Control-Allow-Origin header.
+#   - No credentials are used (no cookies, no Authorization header).
+#
+# Status code rule for both health endpoints: 200 when the body's status is Healthy or Degraded,
+# 503 when it is Unhealthy. The body has the same shape in all three cases.
+#
+# Any unhandled exception on any endpoint: 500, Content-Type application/problem+json, ProblemDetails
+# body; it carries no stack trace and not the exception's message in any environment.
+#
+# Client rule (T4): a 2xx response is success and its body's status is shown verbatim; any non-2xx
+# response or network failure is an error.
+openapi: 3.1.0
+info:
+  title: DM Fitness API
+  version: v1
+servers:
+  - url: http://localhost:5080
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Liveness. Runs HealthScope.Live checks only; never touches the database.
+      responses:
+        "200":
+          description: Healthy or Degraded.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthResponse" }
+        "503":
+          description: Unhealthy.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthResponse" }
+        "500":
+          description: Unhandled error.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetails" }
+  /health/ready:
+    get:
+      operationId: getReadiness
+      summary: Readiness. Runs HealthScope.Ready checks; checks always contains the "database" entry.
+      responses:
+        "200":
+          description: Healthy or Degraded.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthResponse" }
+        "503":
+          description: Unhealthy, for example when the database is unreachable.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthResponse" }
+        "500":
+          description: Unhandled error.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetails" }
+components:
+  schemas:
+    HealthStatus:
+      type: string
+      enum: [Healthy, Degraded, Unhealthy]
+    HealthCheck:
+      type: object
+      required: [name, status]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1 }
+        status: { $ref: "#/components/schemas/HealthStatus" }
+    HealthResponse:
+      type: object
+      required: [status, checks]
+      additionalProperties: false
+      properties:
+        status: { $ref: "#/components/schemas/HealthStatus" }
+        checks:
+          type: array
+          items: { $ref: "#/components/schemas/HealthCheck" }
+    ProblemDetails:
+      type: object
+      required: [status, title, traceId]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer, const: 500 }
+        detail: { type: string }
+        traceId: { type: string, minLength: 1 }

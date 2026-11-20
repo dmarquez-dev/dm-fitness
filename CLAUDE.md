@@ -39,3 +39,29 @@ base.
 
 Keep the worktree until the branch is pushed, then remove it as `cleanup` normally does. Keep the
 local branch until its PR has merged.
+
+## Build, test and run
+
+API, from the repository root (listens on `http://localhost:5080`):
+
+```sh
+dotnet build src/DMFitness.sln
+dotnet test src/DMFitness.sln
+dotnet run --project src/DMFitness.Web
+```
+
+Client, with every npm command run in `src/DMFitness.Client` (dev server on
+`http://localhost:5173`):
+
+```sh
+npm ci
+npm run dev
+npm run build
+npm run lint
+npm test
+npm run test:e2e
+```
+
+`npm run test:e2e` needs Playwright's Chromium (`npx playwright install chromium`) and port 5173,
+and stubs the API, so no backend has to run. SQL Server (`localhost\Dev`) is needed only for
+`/health/ready`. The README has the prerequisites, configuration notes and the manual check.

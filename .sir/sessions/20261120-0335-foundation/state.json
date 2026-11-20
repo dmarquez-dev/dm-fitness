@@ -1,0 +1,317 @@
+{
+  "session": "20261120-0335-foundation",
+  "updatedAt": "2026-11-20T20:08:47Z",
+  "worktree": "/c/Users/dmarq/Development/Repos/dm-fitness/.claude-worktrees/20261120-0335-foundation",
+  "branch": "agent/20261120-0335-foundation",
+  "verification": [
+    {
+      "command": "dotnet build",
+      "runnable": true,
+      "probe": "re-probed at tip 0945b6b: dotnet build src/DMFitness.sln --no-incremental: 0 Warning(s) 0 Error(s); dotnet test src/DMFitness.sln: Unit 26/26, Integration 16/16"
+    },
+    {
+      "command": "dotnet --list-sdks",
+      "runnable": true,
+      "probe": "10.0.403 [C:\\Program Files\\dotnet\\sdk]"
+    },
+    {
+      "command": "npm test (src/DMFitness.Client)",
+      "runnable": true,
+      "probe": "re-probed at tip 0945b6b: npm --prefix src/DMFitness.Client test: Test Files 2 passed (2), Tests 6 passed (6)"
+    },
+    {
+      "command": "node --version; npm --version",
+      "runnable": true,
+      "probe": "v25.2.1 / 11.6.2"
+    },
+    {
+      "command": "sqlcmd -S localhost\\Dev -E -Q \"SELECT @@VERSION\" -C",
+      "runnable": true,
+      "probe": "Microsoft SQL Server 2025 (RTM-GDR) (KB5102333) - 17.0.1125.2 (X64) exit=0"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T1",
+      "status": "done",
+      "startRef": "100e1c06c9a80fb77297246cdc6b50ad67230b9b",
+      "model": "opus",
+      "revisionRounds": 0,
+      "redispatches": 0,
+      "commit": "a9ad609"
+    },
+    {
+      "id": "T2",
+      "status": "done",
+      "startRef": "a9ad609",
+      "model": "opus",
+      "revisionRounds": 0,
+      "redispatches": 0,
+      "commit": "04c6e20"
+    },
+    {
+      "id": "T3",
+      "status": "done",
+      "startRef": "04c6e20",
+      "model": "opus",
+      "revisionRounds": 0,
+      "redispatches": 0,
+      "commit": "54f6799"
+    },
+    {
+      "id": "T4",
+      "status": "done",
+      "startRef": "100e1c06c9a80fb77297246cdc6b50ad67230b9b",
+      "model": "opus",
+      "revisionRounds": 1,
+      "redispatches": 0,
+      "commit": "595a2f2",
+      "note": "First commit b1eb8a3; Gate 3 revision round 1 (A-T4-1, eslint regex escape) committed as 595a2f2."
+    },
+    {
+      "id": "T5",
+      "status": "done",
+      "startRef": "b1eb8a3",
+      "model": "opus",
+      "revisionRounds": 0,
+      "redispatches": 0,
+      "commit": "4d006ca"
+    },
+    {
+      "id": "T6",
+      "status": "done",
+      "startRef": "54f6799",
+      "model": "opus",
+      "revisionRounds": 1,
+      "redispatches": 0,
+      "commit": "aa21df5",
+      "note": "First commit 0945b6b; Gate 3 revision round 1 (A-T6-1, README Node floor) committed as aa21df5."
+    }
+  ],
+  "escalations": [
+    {
+      "id": "E1",
+      "question": "Which frontend stack should the client use? (raised at Gate 1 in the discuss phase)",
+      "resolved": true,
+      "answer": "React + Vite + TypeScript, Vitest, Playwright, and the TanStack family (TanStack Query, plus other TanStack libraries where they fit); the user is open to suggestions after a research round. Recorded in discussion.md, Decisions."
+    },
+    {
+      "id": "E2",
+      "question": "After Gate 2 the user asked that every convention and project claim be measured against current official docs and practice, with the conventions updated where a better way exists. A two-part audit, backend and frontend/testing, found changes that touch the frozen manifest.json and contracts/. Adopt them before dispatch? B1 controllers -> Minimal APIs (TypedResults, route groups, feature endpoint classes). B2 Application Insights 2.x -> Microsoft OpenTelemetry Distro (Microsoft.OpenTelemetry), registered only when a connection string is configured. B3 FluentAssertions 8 -> AwesomeAssertions (licence rule). B4 Result<T> carries IReadOnlyList<Error> (Error record: Code, Description, ErrorType; ErrorType enum Validation, NotFound, Conflict, Unauthorized, Forbidden, Failure), validation returns every failure, and queries still return their DTO. B5 hand-rolled dispatcher with cached typed wrappers and IPipelineBehavior<TRequest,TResponse>, no dynamic. B6 Key Vault required outside Development via KeyVault:Required (true in appsettings.json, false in appsettings.Development.json), ManagedIdentityCredential in production, DefaultAzureCredential in Development; build and tests still need no Azure credentials. B7 Entity.Id left Guid.Empty by the domain and generated as a sequential GUID by EF on add (no NewGuid/v7 on a clustered key); value objects forbid init setters. F1 a healthQueryOptions() factory built with queryOptions(), used by useQuery. F2 renderWithProviders builds a TanStack Router on createMemoryHistory with a fresh QueryClient. F3 eslint-plugin-perfectionist sort-imports in the flat config. F4 strict: true set explicitly in tsconfig.app.json. F5 (optional) file-based routes.",
+      "reason": "expensive-to-reverse",
+      "resolved": true,
+      "answer": "User: 'Agreed on all fronts' to adopting every item as recommended, with F5 excluded, so code-based routes stay. The conventions were updated first in ../dm-conventions on branch docs/best-practice-audit (1745227 baseline, 55a193e changes), and the session's disciplines/ were recomposed from that tree at 2026-11-20T05:20Z (backend 2432, frontend 2049, test 822, architecture 294, database 35 lines). Deferred to the implement phase, before any dispatch: amend manifest.json and contracts/ for B1-B7 and F1-F4 through the frozen-artifact amendment route (A1..An), re-run consistency over every amended criterion, and run each changed command as written."
+    },
+    {
+      "id": "E3",
+      "taskId": "T1",
+      "question": "T1 criterion 21 (DOD5 behavior is in the pipeline) cannot hold as written: AddApplication registers one closed ValidationBehavior per command found by scanning the Application assembly (dotnet-format.md section 10 Registration, adopted by E2 B5), so a command declared in the test project and registered after AddApplication gets no behavior; the implementer probe returned IsSuccess true. How should the criterion become testable?",
+      "reason": "expensive-to-reverse",
+      "resolved": true,
+      "options": [
+        {
+          "summary": "Internal assembly overload: AddApplication(services) calls internal AddApplication(services, Assembly); the test calls it with the test assembly via InternalsVisibleTo; amend criterion 21 to say so",
+          "rationale": "Keeps the public contract unchanged and still proves the scan wires the closed behavior; removing the registration still fails the test",
+          "evidence": {
+            "kind": "repo",
+            "sources": [
+              ".sir/sessions/20261120-0335-foundation/disciplines/backend.md",
+              "src/DMFitness.Application/DependencyInjection.cs"
+            ]
+          }
+        },
+        {
+          "summary": "Open-generic adapter IPipelineBehavior<,> that detects ICommand/Result at runtime and delegates to ValidationBehavior",
+          "rationale": "Meets the criterion literally but puts an adapter into every query pipeline, against the contract line that validation is a command behavior only",
+          "evidence": {
+            "kind": "judgment"
+          }
+        },
+        {
+          "summary": "Amend criterion 21 so the test registers the closed behavior itself",
+          "rationale": "Weakest: no longer proves AddApplication wires the behavior",
+          "evidence": {
+            "kind": "judgment"
+          }
+        }
+      ],
+      "answer": "User: review best practice first; if the criterion is flawed do not work around it; if valid look for common-practice solutions; if nothing is conclusive, the internal overload. Two lookups: common practice registers handlers by scanning a caller-supplied assembly (MediatR RegisterServicesFromAssembly, Scrutor FromAssemblies), and an open-generic Result-returning behaviour needs a runtime type check or a closed registration. The criterion's goal (prove AddApplication wires validation into the command pipeline) is valid; only its mechanism assumed open-generic registration. Nothing contradicts the assembly-parameter pattern, so option 1 (internal assembly overload) is applied as A11."
+    },
+    {
+      "id": "E4",
+      "taskId": "T5",
+      "question": "Port 5173 is held by PID 42888, the orcastrate electron-vite dev server, which this session did not start. T5 criteria 2, 3 and 5 (Playwright e2e run and its two reviewer-reproduced demonstrations) cannot run until it is free. How should they be met?",
+      "reason": "external-contract",
+      "resolved": true,
+      "options": [
+        {
+          "summary": "User stops the orcastrate dev server; T5 is re-dispatched to run test:e2e and both demonstrations",
+          "rationale": "Keeps the tests exactly as the criteria and the CORS contract require",
+          "evidence": {
+            "kind": "repo",
+            "sources": [
+              "src/DMFitness.Client/vite.config.ts",
+              "contracts/health-api.openapi.yaml"
+            ]
+          }
+        },
+        {
+          "summary": "Defer criterion 5 and the demonstrations to a human check at Gate 3, recorded as unverified",
+          "rationale": "No interruption now, but the e2e proof lands unseen",
+          "evidence": {
+            "kind": "judgment"
+          }
+        },
+        {
+          "summary": "Amend the contracts so the dev and e2e port can be overridden by an environment variable",
+          "rationale": "Changes frozen contracts and T4-owned files for a one-off clash",
+          "evidence": {
+            "kind": "judgment"
+          }
+        }
+      ],
+      "answer": "User: I will free the port (option 1). netstat showed no listener on :5173 right after the answer."
+    },
+    {
+      "id": "E5",
+      "taskId": "T1",
+      "question": "T1 criterion 23 (Dispatcher behavior, index 22) asks for its demonstration as an injected defect in Dispatcher.cs, but behavior composition lives in QueryHandlerWrapper.cs (one type per file; criterion 22 itself says the wrapper runs the behaviors), so no natural Dispatcher.cs defect reverses or skips behaviors. The existing demonstration deleted .Reverse() at QueryHandlerWrapper.cs:31 and the order test failed. Which reading governs?",
+      "reason": "ambiguous",
+      "resolved": true,
+      "options": [
+        {
+          "summary": "Amend criterion 23 to name QueryHandlerWrapper.cs (the dispatcher query wrapper) as the injection site and accept the existing demonstration",
+          "rationale": "The demonstration already shows exactly the defect the criterion describes; the original wording was written before the wrappers were split into their own files",
+          "evidence": {
+            "kind": "repo",
+            "sources": [
+              "src/DMFitness.Application/Common/Messaging/QueryHandlerWrapper.cs",
+              ".sir/sessions/20261120-0335-foundation/manifest.json"
+            ]
+          }
+        },
+        {
+          "summary": "Keep the letter and send T1 back for a contrived injection inside Dispatcher.cs",
+          "rationale": "Costs a revision round for a demonstration that proves less than the existing one",
+          "evidence": {
+            "kind": "judgment"
+          }
+        },
+        {
+          "summary": "Keep the letter and move the composition into Dispatcher.cs",
+          "rationale": "Breaks one type per file or loses the typed wrapper criterion 22 requires",
+          "evidence": {
+            "kind": "repo",
+            "sources": [
+              ".sir/sessions/20261120-0335-foundation/disciplines/backend.md"
+            ]
+          }
+        }
+      ],
+      "answer": "User: name the wrapper (option 1). Criterion 23 is amended (A12) to name QueryHandlerWrapper.cs as the injection site, and the first-dispatch demonstration (deleting .Reverse() at QueryHandlerWrapper.cs:31, order test failed at index 0) is accepted."
+    }
+  ],
+  "amendments": [
+    {
+      "id": "A1",
+      "escalation": "E2",
+      "artifact": "contracts/application-health.cs",
+      "before": "Dispatcher note: queries and commands share pipeline behaviors with validation before the handler; command member unnamed; T1-internal list names ResultError.",
+      "after": "E2 B4/B5: SendAsync named, typed cached wrappers with no dynamic, every IPipelineBehavior<TRequest,TResponse> runs around its handler, validation behavior is commands-only; T1-internal list names Error, ErrorType and the handler/behavior interfaces.",
+      "inFlight": []
+    },
+    {
+      "id": "A2",
+      "escalation": "E2",
+      "artifact": "contracts/health-page.md",
+      "before": "Data: request issued through TanStack Query, query key ['health'], by healthApi.get().",
+      "after": "E2 F1: issued by useQuery(healthQueryOptions()), the queryOptions() factory in src/api/healthQueries.ts, key ['health'], queryFn healthApi.get().",
+      "inFlight": []
+    },
+    {
+      "id": "A3",
+      "escalation": "E2",
+      "artifact": "manifest.json",
+      "before": "T1 [7],[8],[10]: Entity has a Guid Id; a test asserts new entities get non-empty, distinct Ids; value object test has no init rule.",
+      "after": "E2 B7: Id has a protected setter and stays Guid.Empty (EF generates a sequential GUID); test asserts Guid.Empty; no Guid.NewGuid/CreateVersion7 in src; value objects are non-positional records with no init setters.",
+      "inFlight": []
+    },
+    {
+      "id": "A4",
+      "escalation": "E2",
+      "artifact": "manifest.json",
+      "before": "T1 [12],[15],[16],[17],[19]: Result<T> with Error string and ResultError enum; validation fail returns the first failure's message.",
+      "after": "E2 B4: Result<T> carries IReadOnlyList<Error>, Error(Code, Description, Type), ErrorType six members; validation returns every failure; behavior constrained to commands; new ResultTests criterion.",
+      "inFlight": []
+    },
+    {
+      "id": "A5",
+      "escalation": "E2",
+      "artifact": "manifest.json",
+      "before": "T1 [13],[20],[25]: ICommand/IQuery abstractions; IDispatcher with QueryAsync plus an unnamed command member; dispatcher runs behaviors.",
+      "after": "E2 B5: ICommandHandler, IQueryHandler, IPipelineBehavior<TRequest,TResponse> declared; SendAsync named; ConcurrentDictionary-cached typed wrappers, no dynamic; new DispatcherTests criterion (behavior order, missing handler).",
+      "inFlight": []
+    },
+    {
+      "id": "A6",
+      "escalation": "E2",
+      "artifact": "manifest.json",
+      "before": "T1 [26], T3 [26]: tests assert with FluentAssertions.",
+      "after": "E2 B3: tests assert with AwesomeAssertions; no FluentAssertions reference in tests.",
+      "inFlight": []
+    },
+    {
+      "id": "A7",
+      "escalation": "E2",
+      "artifact": "manifest.json",
+      "before": "T3 [8],[10],[16]: HealthController.cs serves the health routes; DOD7 names no exception-handling mechanism.",
+      "after": "E2 B1: Features/Health/HealthEndpoints.cs MapHealthEndpoints route group, private static async handlers returning TypedResults Results<...> unions, no controllers; IExceptionHandler under Common/Errors with AddProblemDetails/UseExceptionHandler and no custom middleware.",
+      "inFlight": []
+    },
+    {
+      "id": "A8",
+      "escalation": "E2",
+      "artifact": "manifest.json",
+      "before": "T3 [25]: Application Insights TelemetryClient (Microsoft.ApplicationInsights.AspNetCore) resolves and is inert.",
+      "after": "E2 B2: Microsoft.OpenTelemetry distro registered only when APPLICATIONINSIGHTS_CONNECTION_STRING or AzureMonitor:ConnectionString is set; no App Insights 2.x SDK or second distro; test checks TracerProvider absent/present.",
+      "inFlight": []
+    },
+    {
+      "id": "A9",
+      "escalation": "E2",
+      "artifact": "manifest.json",
+      "before": "T3 [14],[22],[23],[24]: Key Vault added only when KeyVault:Uri is set, with DefaultAzureCredential; committed config leaves KeyVault:Uri and ApplicationInsights unset.",
+      "after": "E2 B6: KeyVault:Required true in appsettings.json and false in Development; required with no Uri throws InvalidOperationException naming KeyVault:Uri (new criterion); ManagedIdentityCredential outside Development; tests set KeyVault:Required false.",
+      "inFlight": []
+    },
+    {
+      "id": "A10",
+      "escalation": "E2",
+      "artifact": "manifest.json",
+      "before": "T4 [1],[6],[14],[16],[18]: no perfectionist; HealthPage calls useQuery with key ['health'] directly; loading state asserted with getByRole.",
+      "after": "E2 F1-F4: healthQueryOptions() factory, retry on the app QueryClient; renderWithProviders builds a memory-history TanStack Router and fresh QueryClient; perfectionist sort-imports with a shown-real lint failure; new strict: true criterion; loading asserted with findByRole.",
+      "inFlight": []
+    },
+    {
+      "id": "A11",
+      "escalation": "E3",
+      "artifact": "manifest.json",
+      "before": "T1 [20]: the test registers a test-project command after AddApplication and expects the validation behavior in its pipeline.",
+      "after": "T1 [20]: AddApplication delegates to an internal AddApplication(services, Assembly) overload (InternalsVisibleTo the unit test project only); the test calls it with the test assembly and dispatches via SendAsync.",
+      "inFlight": []
+    },
+    {
+      "id": "A12",
+      "escalation": "E5",
+      "artifact": "manifest.json",
+      "before": "T1 [22]: shown able to fail by an injected defect in Dispatcher.cs that reverses or skips the behaviors.",
+      "after": "T1 [22]: shown able to fail by an injected defect in the dispatcher's query wrapper, QueryHandlerWrapper.cs, that reverses or skips the behaviors.",
+      "inFlight": []
+    }
+  ],
+  "metrics": {
+    "userInteractions": 7,
+    "escalationsRaised": 5,
+    "reviewRounds": 2
+  }
+}
