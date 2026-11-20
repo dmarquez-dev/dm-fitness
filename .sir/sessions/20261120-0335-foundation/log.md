@@ -71,3 +71,5 @@
 2026-11-20T20:08Z  GATE      3  approved  dispositions: carry A-T3-3, A-T4-2, Auth SSO (backlog), A-T2-5 (lessons at wrap); drop A-T2-1; fix A-T4-1 (595a2f2), A-T6-1 (aa21df5); human checks: H1 passed (user, worktree), H2 met via curl -i http://localhost:5080/health/ready -> 200 database Healthy (user had opened :5173/health/ready, the client); A-T1-2 withdrawn (spec.md:68); no merge per CLAUDE.md
 2026-11-20T20:08Z  GATE      push  approved  9 commits will go to origin/agent/20261120-0335-foundation, 9 of them this session's
 2026-11-20T20:08Z  DISPATCH  commit-artifacts  sir-git  trailer="Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" (sole line supplied by harness); branch check deferred: per CLAUDE.md cleanup runs after the push, so the branch-list result is reported in the exit summary  haiku
+2026-11-20T20:30Z  PHASE     wrap entered  cc=92223fba
+2026-11-20T20:32Z  DISPATCH  commit-wrap  sir-git  trailer="Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" (sole line supplied by harness); on new branch agent/20261120-0335-foundation-wrap from main dd1c07c (PR already merged, per CLAUDE.md)  haiku
