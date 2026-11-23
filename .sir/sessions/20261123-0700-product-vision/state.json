@@ -1,0 +1,127 @@
+{
+  "session": "20261123-0700-product-vision",
+  "updatedAt": "2026-11-23T18:49:35Z",
+  "worktree": "/c/Users/dmarq/Development/Repos/dm-fitness/.claude-worktrees/20261123-0700-product-vision",
+  "branch": "docs/product-vision",
+  "verification": [
+    {
+      "command": "dotnet build src/DMFitness.sln",
+      "runnable": true,
+      "probe": "Build succeeded. 0 Warning(s) 0 Error(s), exit=0"
+    },
+    {
+      "command": "dotnet test src/DMFitness.sln",
+      "runnable": true,
+      "probe": "Passed! - Failed: 0, Passed: 26 (DMFitness.Tests.Unit.dll); Passed! - Failed: 0, Passed: 16 (DMFitness.Tests.Integration.dll), exit=0"
+    },
+    {
+      "command": "npm run lint (src/DMFitness.Client)",
+      "runnable": false,
+      "probe": "'eslint' is not recognized as an internal or external command, exit=1 (re-probed at e8b2d8d in the worktree: node_modules not installed)"
+    },
+    {
+      "command": "npm run build (src/DMFitness.Client)",
+      "runnable": false,
+      "probe": "'tsc' is not recognized as an internal or external command, exit=1 (re-probed at e8b2d8d in the worktree: node_modules not installed)"
+    },
+    {
+      "command": "npm test (src/DMFitness.Client)",
+      "runnable": false,
+      "probe": "'vitest' is not recognized as an internal or external command, exit=1 (re-probed at e8b2d8d in the worktree: node_modules not installed)"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T1",
+      "status": "done",
+      "model": "opus",
+      "startRef": "97f54a41aba56933ee5b0e3083adff46d623ba11",
+      "revisionRounds": 0,
+      "redispatches": 0,
+      "commit": "c0ba3a0"
+    },
+    {
+      "id": "T2",
+      "status": "done",
+      "model": "opus",
+      "startRef": "97f54a41aba56933ee5b0e3083adff46d623ba11",
+      "revisionRounds": 0,
+      "redispatches": 0,
+      "commit": "6d18c66"
+    },
+    {
+      "id": "T3",
+      "status": "done",
+      "model": "opus",
+      "startRef": "6d18c66358deb8d4c35c8c55330f31705d88d69c",
+      "revisionRounds": 0,
+      "redispatches": 0,
+      "commit": "e8b2d8d",
+      "note": "Commit message amended at readback: 09c8404 had no blank line after the subject; amend-message produced e8b2d8d with the tree unchanged."
+    }
+  ],
+  "escalations": [
+    {
+      "id": "E1",
+      "question": "Who is DM Fitness for?",
+      "reason": "ambiguous",
+      "resolved": true,
+      "answer": "Mostly the user's personal tool, but intuitive and accessible enough for anyone to use: single primary user, no invite or admin features, nothing assumes a single account; usability and accessibility are product principles."
+    },
+    {
+      "id": "E2",
+      "question": "What is in the MVP?",
+      "reason": "ambiguous",
+      "resolved": true,
+      "answer": "Log workouts and plan programs. Body/health tracking and coaching others are not in the MVP; coaching is out of scope for the product."
+    },
+    {
+      "id": "E3",
+      "question": "Which platform comes first?",
+      "reason": "ambiguous",
+      "resolved": true,
+      "answer": "Phone first: mobile-first responsive web app, installable PWA; desktop/laptop layouts later."
+    },
+    {
+      "id": "E4",
+      "question": "What are the long-term goals?",
+      "reason": "ambiguous",
+      "resolved": true,
+      "answer": "Progress analytics and social / sharing. AI coaching and third-party integrations not chosen; listed as not planned."
+    },
+    {
+      "id": "E5",
+      "question": "Which training types does the MVP cover?",
+      "reason": "ambiguous",
+      "resolved": true,
+      "answer": "Strength / weights, bodyweight, and cardio / conditioning. Mobility/other not in the MVP."
+    },
+    {
+      "id": "E6",
+      "question": "Where does the exercise catalog come from?",
+      "reason": "ambiguous",
+      "resolved": true,
+      "answer": "Research round first in the spec phase: use or reference a permissively licensed exercise dataset if one fits, plus user-defined custom exercises; licence risk is a hard filter and copyleft/share-alike is flagged, not recommended."
+    },
+    {
+      "id": "E7",
+      "question": "When does authentication land relative to MVP features?",
+      "reason": "ambiguous",
+      "resolved": true,
+      "answer": "DM Auth SSO first, before MVP features, so every row has an owner from the start."
+    },
+    {
+      "id": "E8",
+      "question": "Is offline use part of the MVP?",
+      "reason": "ambiguous",
+      "resolved": true,
+      "answer": "Online MVP, offline logging with sync later."
+    }
+  ],
+  "amendments": [],
+  "metrics": {
+    "userInteractions": 5,
+    "escalationsRaised": 8,
+    "reviewRounds": 0
+  }
+}

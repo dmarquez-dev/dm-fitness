@@ -1,0 +1,53 @@
+{
+  "id": "20261123-0700-product-vision",
+  "name": "product-vision",
+  "scope": "standard",
+  "status": "WRAPPED",
+  "brief": "Write down what DM Fitness is for, documents only. docs/vision.md states the purpose (a phone-first app to log workouts and plan programs), the audience (mostly the owner's tool, usable by anyone, WCAG 2.2 AA), the MVP (strength/weights, bodyweight, cardio; online; DM Auth SSO first), the long-term goals (progress analytics, social/sharing) and what is not planned. docs/roadmap.md lays out six milestones: foundation (done), identity, MVP, analytics, offline and desktop, social. It also records the exercise-catalog licence research: seed from free-exercise-db's Unlicense data without images, plus custom exercises; wger is share-alike and not a default. .sir/backlog.md gains 11 session-sized rows for the identity and MVP milestones: CI first, Azure deployment last. README.md points at both documents.",
+  "branchType": "docs",
+  "integration": "pr",
+  "started": "2026-11-23T07:00:39Z",
+  "ended": "2026-11-23T18:54:54Z",
+  "parent": null,
+  "children": [],
+  "runs": [
+    {
+      "phase": "discuss",
+      "cc": "b7a3391c-c2b2-416c-b067-0efd376896c9",
+      "sir": "1.0.54",
+      "started": "2026-11-23T07:00:39Z",
+      "ended": "2026-11-23T07:14:48Z",
+      "outcome": "complete"
+    },
+    {
+      "phase": "spec",
+      "cc": "7060c040-3a7b-4f43-bc4b-f1c697f7d64f",
+      "sir": "1.0.54",
+      "started": "2026-11-23T07:18:11Z",
+      "ended": "2026-11-23T08:11:28Z",
+      "outcome": "complete"
+    },
+    {
+      "phase": "implement",
+      "cc": "7b84346b-901d-4e0d-b486-3ea4377b1079",
+      "sir": "1.0.54",
+      "started": "2026-11-23T18:26:05Z",
+      "ended": "2026-11-23T18:43:07Z",
+      "outcome": "complete"
+    },
+    {
+      "phase": "review",
+      "cc": "98ac77e7-f98c-4f39-b47c-5269d817735b",
+      "sir": "1.0.54",
+      "started": "2026-11-23T18:46:26Z",
+      "ended": "2026-11-23T18:54:54Z",
+      "outcome": "complete"
+    }
+  ],
+  "metrics": {
+    "userInteractions": 5,
+    "escalationsRaised": 8,
+    "reviewRounds": 0
+  },
+  "pushed": true
+}

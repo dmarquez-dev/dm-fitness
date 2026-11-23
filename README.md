@@ -1,8 +1,12 @@
 # DM Fitness
 
 An ASP.NET Core API (`src/DMFitness.Web` and the layers behind it) and a React client
-(`src/DMFitness.Client`). This first version is a skeleton: a health endpoint wired through every
+(`src/DMFitness.Client`). Today they hold the foundation: a health endpoint wired through every
 layer, and a client health page that shows what the API returns.
+
+DM Fitness will be a phone-first app for logging workouts and planning training programs. The
+[vision](docs/vision.md) says what it is for, and the [roadmap](docs/roadmap.md) sets out the
+milestones that get it there.
 
 ## Prerequisites
 
