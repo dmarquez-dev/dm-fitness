@@ -2,11 +2,13 @@
 
 ## Branching and pull requests
 
-Every SIR session works on its own feature branch, cut from an up-to-date `main`. **The user
-opens and merges all pull requests. Nothing is merged into or pushed to `main` by a session.**
-This overrides sir-sdlc's default Gate 3 behaviour, which merges the session branch into the base
-branch locally (`merge-session`), commits the session records on the base, and offers to push the
-base.
+Every SIR session works on its own feature branch, cut from an up-to-date `main`. **The session
+opens the pull request; the user reviews and merges it. Nothing is merged into or pushed to `main`
+by a session.** This is sir-sdlc's PR mode (`git.integration` `"pr"`, the default), run through
+`sir-closeout`; it never uses the local `merge-session` route.
+
+A pull request's title and description never carry "Generated with Claude Code" or any other
+Claude Code attribution or note.
 
 1. **Start (spec setup, before the worktree is created):**
    - Confirm the previous session's PR is merged. Run `git fetch origin --prune`, then check that
@@ -23,26 +25,24 @@ base.
 2. **Branch:** the session branch is the feature branch. The plugin names it (`<type>/<slug>`)
    and records it as `branch` in `.sir/sessions/<id>/state.json`. It is cut from the freshly
    pulled `main`, and `manifest.json`'s `baseBranch` is `main`.
-3. **Commit and push to the feature branch:**
+3. **Commit, push and open the PR:**
    - Task commits land on the session branch as usual.
-   - At Gate 3, **do not run `merge-session`**. Instead, commit the session records
-     (`.sir/sessions/<id>/`, plus any `.sir/backlog.md` append) **on the feature branch**, in the
-     worktree, so they go through the PR with the code.
-   - Gate 3's push question becomes "push the session branch to `origin`" (`git push -u origin
-     <branch>`, `<branch>` from `state.json`), and its count is the commits on the branch ahead of `origin/main`. Pushing the
-     feature branch is pre-authorised by this file. Pushing `main` never happens.
-   - The session's `MERGED` status means "pushed for PR" in this repository.
-   - Wrap (`/sir:sir-vive`) commits its `.sir/lessons.md` and `.sir/log.md` appends on the same
-     feature branch and pushes it again, ideally before the PR is merged. If the PR has already
-     merged, wrap runs on a new branch cut from the updated `main`, named `docs/<slug>-wrap`,
-     `<slug>` being the session id's topic.
-4. **Finish:** end by giving the branch name and a suggested PR title and description. Either
-   confirm the PR is merged (`gh pr view <branch> --json state`, `<branch>` from `state.json`)
-   or leave that check to the next
-   session's step 1.
+   - At Gate 3 the session records (`.sir/sessions/<id>/`, wrap's `.sir/lessons.md` and
+     `.sir/log.md` appends, and any `.sir/backlog.md` change) are committed **on the feature
+     branch**, through `closeout.mjs stage`, a worktree `commit-task` and `settle`, so they go
+     through the PR with the code.
+   - Gate 3 asks `sir-closeout`'s closeout question (push the branch, open a PR into `main`, clean
+     up after it merges). On a yes, `closeout.mjs publish` pushes the branch and opens the PR.
+     Then replace the generated title and body with `gh pr edit <branch> --title ... --body-file
+     ...`: a Conventional Commits title and a short summary of what changed, with no Claude Code
+     attribution. Pushing the feature branch and opening its PR are pre-authorised by this file.
+     Pushing `main` never happens.
+4. **Finish:** `closeout.mjs wait` watches for the user's merge. Once it merges, `closeout.mjs
+   finish` fast-forwards `main`, removes the worktree and deletes the merged branch locally and on
+   `origin`. If the wait times out first, end by giving the PR link. The next session's step 1, or
+   `/sir:sir-up <id>`, then confirms the merge and runs the cleanup.
 
-Keep the worktree until the branch is pushed, then remove it as `cleanup` normally does. Keep the
-local branch until its PR has merged.
+Never delete a branch whose PR has not merged.
 
 ## Build, test and run
 
