@@ -59,6 +59,15 @@ npm run test:e2e
 The client reads the API's address from `VITE_API_BASE_URL`, which `.env.development` sets to
 `http://localhost:5080`.
 
+## CI
+
+`.github/workflows/ci.yml` runs on every pull request into `main`, and can be started by hand
+from the Actions tab. It has two jobs, and any failing command fails the check.
+
+- **api** runs `dotnet build src/DMFitness.sln` and `dotnet test src/DMFitness.sln`, in Release.
+- **client** runs `npm ci`, `npm run lint`, `npm run build` and `npm test` in
+  `src/DMFitness.Client`, on Node 26. It does not run `npm run test:e2e`.
+
 ## Configuration
 
 - **Key Vault.** `KeyVault:Required` is `true` in `appsettings.json` and `false` in

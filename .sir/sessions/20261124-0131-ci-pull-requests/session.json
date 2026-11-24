@@ -1,0 +1,32 @@
+{
+  "id": "20261124-0131-ci-pull-requests",
+  "name": "ci-pull-requests",
+  "scope": "small",
+  "status": "WRAPPED",
+  "integration": "pr",
+  "branchType": "ci",
+  "started": "2026-11-24T01:31:21Z",
+  "ended": "2026-11-24T19:00:33Z",
+  "pushed": true,
+  "parent": null,
+  "children": [],
+  "criteria": [
+    "C1: .github/workflows/ci.yml exists and triggers on pull_request with branches [main] and on workflow_dispatch, sets top-level permissions to contents: read only, and sets a concurrency group keyed on the workflow and the pull request number (falling back to the ref) with cancel-in-progress: true.",
+    "C2: An api job on ubuntu-latest runs actions/checkout, actions/setup-dotnet with global-json-file: global.json, then dotnet build src/DMFitness.sln and dotnet test src/DMFitness.sln (the test step may use --no-build with the same configuration as the build), with no continue-on-error anywhere, so any failing step fails the job.",
+    "C3: A client job on ubuntu-latest runs actions/checkout, actions/setup-node with node-version 26, cache: npm and cache-dependency-path: src/DMFitness.Client/package-lock.json, then npm ci, npm run lint, npm run build and npm test, each with working-directory src/DMFitness.Client; it does not run npm run test:e2e.",
+    "C4: The workflow parses as YAML with a parser run in this session (named in the report), and every action it uses is referenced at a major-version tag that exists upstream, checked with gh api against each action's repository.",
+    "C5: Each command the workflow runs passes locally on this branch, run exactly as the workflow runs it: dotnet build and dotnet test on src/DMFitness.sln, and npm ci, npm run lint, npm run build and npm test in src/DMFitness.Client; the report gives each command's exit status and the test totals the runners printed.",
+    "C6: README.md gains one short CI section that names .github/workflows/ci.yml, says it runs on every pull request into main, and lists the two jobs' commands, matching the README's existing headings and wording style; no other line of README.md changes."
+  ],
+  "runs": [
+    {
+      "phase": "small",
+      "cc": "f87cd255-6612-42d3-8241-22216ac9841a",
+      "sir": "1.0.55",
+      "started": "2026-11-24T01:31:21Z",
+      "ended": "2026-11-24T19:00:33Z",
+      "outcome": "complete"
+    }
+  ],
+  "metrics": { "userInteractions": 2, "escalationsRaised": 0, "reviewRounds": 0 }
+}
