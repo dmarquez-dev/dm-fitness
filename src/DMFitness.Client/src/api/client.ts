@@ -21,12 +21,20 @@ export class ApiError extends Error {
   }
 }
 
+function requestHeaders(method: string, hasBody: boolean): Record<string, string> | undefined {
+  const headers: Record<string, string> = {}
+  // Anti-forgery: the API answers 400 to a non-GET request without X-CSRF: 1 (contracts/auth-api.openapi.yaml).
+  if (method !== 'GET') headers['X-CSRF'] = '1'
+  if (hasBody) headers['Content-Type'] = 'application/json'
+  return Object.keys(headers).length === 0 ? undefined : headers
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  // No credentials: the API's CORS policy uses none (contracts/health-api.openapi.yaml), so the
-  // fetch default ('same-origin') is kept rather than 'include'.
+  // 'include' sends the API's session cookie, which lives on the API's origin, not the SPA's.
   const response = await fetch(`${BASE_URL}${path}`, {
     method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    headers: requestHeaders(method, body !== undefined),
     body: body === undefined ? undefined : JSON.stringify(body),
   })
 
