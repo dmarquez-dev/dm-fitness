@@ -60,7 +60,10 @@ history, and plans programs that a workout starts from, in a live deployment.
 7. Programs and routines.
 8. Starting a workout from a program.
 9. A mobile-first installable PWA shell: a web app manifest and installability only, no offline.
-10. Azure deployment, live before the first real use.
+10. Azure deployment, live before the first real use. Serve the client and the API on the
+    same site, or put the API behind the client's origin: the API's session cookie is
+    `SameSite=Lax`, so the browser does not send it with the client's requests to an API on
+    another site.
 
 Units: kg/lb is a per-user preference. Every load is stored in kg and converted for display in
 the user's chosen unit.

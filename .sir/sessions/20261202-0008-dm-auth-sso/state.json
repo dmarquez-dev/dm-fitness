@@ -1,0 +1,82 @@
+{
+  "session": "20261202-0008-dm-auth-sso",
+  "updatedAt": "2026-12-02T20:55:31Z",
+  "worktree": "C:/Users/dmarq/Development/Repos/dm-fitness/.claude-worktrees/20261202-0008-dm-auth-sso",
+  "branch": "feat/dm-auth-sso",
+  "verification": [
+    { "command": "dotnet build src/DMFitness.sln", "runnable": true, "probe": "Build succeeded. 0 Warning(s) 0 Error(s)" },
+    { "command": "dotnet test src/DMFitness.sln", "runnable": true, "probe": "Passed! - Failed: 0, Passed: 26 (Unit); Passed! - Failed: 0, Passed: 16 (Integration)" },
+    { "command": "npm run build (src/DMFitness.Client)", "runnable": true, "probe": "re-probed at implement entry after npm ci: built in 209ms, exit=0" },
+    { "command": "npm run lint (src/DMFitness.Client)", "runnable": true, "probe": "re-probed at implement entry after npm ci: eslint ., exit=0" },
+    { "command": "npm test (src/DMFitness.Client)", "runnable": true, "probe": "re-probed at implement entry after npm ci: Test Files 2 passed (2), Tests 6 passed (6), exit=0" },
+    { "command": "npm run test:e2e (src/DMFitness.Client)", "runnable": true, "probe": "re-probed after npm ci and playwright install chromium (Gate 2 Q3), before T5: runs; 1 passed, 1 failed (health.spec.ts success case, whose stubs predate credentials and /api/auth/me; T5 criterion 1), exit=1. Needs port 5173 free: another project's dev server took it mid-phase (E3). At the final tip 4bd188d: 11 passed, exit=0" }
+  ],
+  "tasks": [
+    { "id": "T1", "status": "done", "startRef": "c9e0489", "model": "opus", "revisionRounds": 0, "commit": "9088255" },
+    { "id": "T2", "status": "done", "startRef": "9088255", "model": "opus", "revisionRounds": 0, "commit": "8348ab4" },
+    { "id": "T3", "status": "done", "startRef": "c9e0489", "model": "opus", "revisionRounds": 0, "commit": "85869bb" },
+    { "id": "T4", "status": "done", "startRef": "85869bb", "model": "opus", "revisionRounds": 0, "commit": "2dd5fc3" },
+    { "id": "T5", "status": "done", "startRef": "2dd5fc3", "model": "opus", "revisionRounds": 0, "commit": "4bd188d" },
+    { "id": "T6", "status": "done", "startRef": "8348ab4", "model": "opus", "revisionRounds": 0, "commit": "34a0470" }
+  ],
+  "escalations": [
+    {
+      "id": "E1",
+      "question": "How should the browser hold the DM Auth sign-in: backend-for-frontend (API is a confidential OIDC client, HttpOnly cookie session) or a public SPA client holding tokens in the browser?",
+      "reason": "ambiguous",
+      "resolved": true,
+      "answer": "User deferred to best/common practice at Gate 1; resolved as backend-for-frontend: the API is a confidential OIDC client of DM Auth (Authorization Code + PKCE), session in an HttpOnly SameSite cookie, the client sends credentials: 'include', CORS AllowCredentials with named origins."
+    },
+    {
+      "id": "E2",
+      "question": "Add the NuGet dependency Microsoft.AspNetCore.Authentication.OpenIdConnect (10.0.15) to DMFitness.Web to run the OIDC client?",
+      "reason": "expensive-to-reverse",
+      "resolved": true,
+      "answer": "Gate 2: yes, Microsoft.AspNetCore.Authentication.OpenIdConnect 10.0.15 with the built-in cookie handler.",
+      "options": [
+        {
+          "summary": "Microsoft.AspNetCore.Authentication.OpenIdConnect 10.0.15 with the built-in cookie handler",
+          "rationale": "First-party ASP.NET Core, MIT licensed, version-matched to Microsoft.AspNetCore.OpenApi 10.0.15 already in the project; does PKCE, nonce, token saving and refresh hooks natively.",
+          "evidence": { "kind": "repo", "sources": ["src/DMFitness.Web/DMFitness.Web.csproj"] }
+        },
+        {
+          "summary": "Hand-rolled Authorization Code + PKCE flow with no new package",
+          "rationale": "Avoids the dependency but re-implements state, nonce, PKCE and ID-token validation, which is security code the framework package already maintains.",
+          "evidence": { "kind": "judgment" }
+        },
+        {
+          "summary": "Duende BFF",
+          "rationale": "Purpose-built BFF library, but commercially licensed, which the project avoids.",
+          "evidence": { "kind": "judgment" }
+        }
+      ]
+    },
+    {
+      "id": "E3",
+      "taskId": "T5",
+      "question": "Port 5173 is held by another project's dev server (PID 15880, orcastrate's `electron-vite dev`, started 17:52 local, after this phase's e2e probe ran clean), so `npm run test:e2e` reuses it and every Playwright test opens the wrong app. How should 5173 be freed so T5's suite can run?",
+      "reason": "external-contract",
+      "resolved": true,
+      "answer": "User chose to free port 5173 themselves (stop or move the orcastrate dev server); port confirmed free at 02:10Z, and T5 is re-dispatched to run its suite.",
+      "options": [
+        {
+          "summary": "You stop or move the orcastrate dev server yourself, then T5 is re-dispatched to run the suite",
+          "rationale": "The process is yours and outside every path this session owns; the Playwright config (port 5173, reuseExistingServer) is pinned unchanged by T5 criterion 12, so a free port is the only route.",
+          "evidence": { "kind": "repo", "sources": ["src/DMFitness.Client/playwright.config.ts"] }
+        },
+        {
+          "summary": "Authorise me to stop PID 15880 (Stop-Process), then re-dispatch T5",
+          "rationale": "Same outcome without you switching windows, but it ends a process belonging to another project's session, which you may want running.",
+          "evidence": { "kind": "judgment" }
+        },
+        {
+          "summary": "Commit T5's specs unrun and carry the e2e run to Gate 3",
+          "rationale": "Keeps the session moving, but T5 criteria 1-10 and 14 stay unevidenced and its reviewer cannot reproduce the named defects.",
+          "evidence": { "kind": "judgment" }
+        }
+      ]
+    }
+  ],
+  "amendments": [],
+  "metrics": { "userInteractions": 4, "escalationsRaised": 3, "reviewRounds": 0 }
+}

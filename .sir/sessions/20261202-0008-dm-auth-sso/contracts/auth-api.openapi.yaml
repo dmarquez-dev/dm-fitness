@@ -1,0 +1,145 @@
+# frozen: 20261202-0008-dm-auth-sso, Gate 2
+#
+# HTTP surface implemented by T2 (DMFitness.Web) and consumed by T3 (client fetch wrapper and authApi),
+# T5 (Playwright stubs, which must answer as this file says) and T6 (README). Declarations only.
+# The foundation's health-api.openapi.yaml still governs /health and /health/ready bodies and status
+# codes; this file supersedes only its "No credentials are used" CORS clause.
+#
+# Dev base URL: http://localhost:5080. Client origin in Development: http://localhost:5173.
+#
+# Configuration keys (read once at startup, validated there):
+#   - Authentication:DmAuth:Authority    absolute URI of DM Auth. appsettings.Development.json:
+#                                        "https://localhost:7259". appsettings.json: null placeholder.
+#   - Authentication:DmAuth:ClientId     the client id DM Auth generated when the confidential client
+#                                        was registered (DM Auth generates ids:
+#                                        ../dm-auth/src/DMAuth.Application/Features/Clients/Register/
+#                                        RegisterClientHandler.cs:46), so no committed file holds a real
+#                                        value; committed files carry null. Set it with dotnet user-secrets.
+#   - Authentication:DmAuth:ClientSecret never a string in any committed file (null placeholder only,
+#                                        per ADR-008); from dotnet user-secrets (Development) or Key Vault.
+#   - Cors:AllowedOrigins                the client origins (existing key). It is also the allow-list for
+#                                        returnUrl. An entry equal to "*" fails startup.
+#   Any of the three Authentication:DmAuth keys missing, empty or whitespace: startup throws
+#   InvalidOperationException whose message contains the full key name. There is no exemption for any
+#   host; the integration-test factory supplies all three.
+#   DMFitness.Web.csproj carries a <UserSecretsId> so `dotnet user-secrets` works on it.
+#
+# Session and OIDC (DM Auth facts: spec Assumptions):
+#   - Confidential client, Authorization Code + PKCE S256, scopes "openid profile email offline_access",
+#     response mode query, client_secret_post, callback path /signin-oidc (handler default),
+#     redirect URI in Development http://localhost:5080/signin-oidc. Claims come from the ID token
+#     (sub, name, email); userinfo is not called.
+#   - Session cookie: HttpOnly, SameSite=Lax, Secure when the request is HTTPS (SameAsRequest). The OIDC
+#     correlation and nonce cookies: SameSite=Lax, Secure SameAsRequest, HttpOnly.
+#   - Tokens are saved in the encrypted session cookie and never appear in a response body or in a
+#     cookie without HttpOnly.
+#   - When the saved access token has expired, the API redeems the refresh token at the token endpoint
+#     (client_secret_post) and saves the rotated tokens; if that fails the principal is rejected and the
+#     request is answered as signed out (401 on a protected endpoint).
+#
+# Authorization default: every endpoint requires an authenticated user unless marked anonymous.
+# Anonymous: GET /health, GET /health/ready, GET /api/auth/login, the /signin-oidc callback, and
+# GET /openapi/v1.json when OpenApi:Enabled is true. A protected endpoint called without a session
+# answers 401 application/problem+json with no Location header; it never redirects.
+#
+# Anti-forgery: every POST, PUT, PATCH or DELETE request must carry the header "X-CSRF" with value
+# exactly "1". Without it the API answers 400 application/problem+json before any handler or
+# authorization runs, signed in or not. GET, HEAD and OPTIONS need no header.
+#
+# CORS (supersedes the foundation's no-credentials clause): origins exactly Cors:AllowedOrigins;
+# Access-Control-Allow-Credentials: true; methods GET, POST, PUT, PATCH, DELETE; request headers
+# Content-Type and X-CSRF. A preflight from an unlisted origin gets no Access-Control-Allow-* header.
+# A stub of this API (T5) answering a credentialed request from http://localhost:5173 must send
+# Access-Control-Allow-Origin: http://localhost:5173 and Access-Control-Allow-Credentials: true, and
+# must answer the browser's preflight for POST /api/auth/logout if one is issued.
+#
+# Client rules (T3): every request is sent with credentials 'include'; every non-GET request carries
+# X-CSRF: 1. GET /api/auth/me answering 401 means signed out, and is not an error.
+openapi: 3.1.0
+info:
+  title: DM Fitness API, authentication
+  version: v1
+servers:
+  - url: http://localhost:5080
+paths:
+  /api/auth/login:
+    get:
+      operationId: login
+      summary: Starts sign-in. Reached by browser navigation, never by fetch. Anonymous.
+      parameters:
+        - name: returnUrl
+          in: query
+          required: false
+          description: >
+            Absolute URL to land on after sign-in. Honoured only when it parses as an absolute http or
+            https URL whose origin (scheme, host, port) equals an entry of Cors:AllowedOrigins
+            (case-insensitive, ignoring a trailing slash on the entry). Anything else (missing, relative,
+            protocol-relative such as //evil.example/, another origin, another scheme) is replaced by the
+            first entry of Cors:AllowedOrigins followed by "/", or "/" when that list is empty.
+          schema: { type: string }
+      responses:
+        "302":
+          description: >
+            Location is DM Auth's authorization endpoint with response_type=code,
+            code_challenge_method=S256, a code_challenge, scope containing openid, profile, email and
+            offline_access, response_mode other than form_post, state, nonce, client_id, and a
+            redirect_uri ending /signin-oidc. After the callback succeeds, the browser is redirected to
+            the validated returnUrl with the session cookie set.
+  /api/auth/me:
+    get:
+      operationId: getCurrentUser
+      summary: The signed-in user. Dispatches GetCurrentUserQuery (application-auth.cs).
+      responses:
+        "200":
+          description: Signed in.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CurrentUser" }
+        "401":
+          description: Signed out, or the session ended because a token refresh failed.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetails" }
+  /api/auth/logout:
+    post:
+      operationId: logout
+      summary: >
+        Signs out: deletes the session cookie and posts the saved refresh token, as form field "token",
+        to DM Auth's /connect/revoke (RFC 7009). A failed or unreachable revocation still signs out and
+        still answers 204. DM Auth has no end-session endpoint, so its own browser session remains.
+      parameters:
+        - name: X-CSRF
+          in: header
+          required: true
+          schema: { type: string, const: "1" }
+      responses:
+        "204":
+          description: Signed out; the response deletes the session cookie.
+        "400":
+          description: X-CSRF missing or not "1".
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetails" }
+        "401":
+          description: No session.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetails" }
+components:
+  schemas:
+    CurrentUser:
+      type: object
+      required: [sub, name, email]
+      additionalProperties: false
+      properties:
+        sub: { type: string, minLength: 1 }
+        name: { type: [string, "null"] }
+        email: { type: [string, "null"] }
+    ProblemDetails:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        traceId: { type: string }

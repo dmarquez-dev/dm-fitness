@@ -1,11 +1,18 @@
+using DMFitness.Web.Common.Authentication;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 namespace DMFitness.Tests.Integration.Common;
 
 /// <summary>
-///		Hosts the Web API in memory for every integration test, with no reachable SQL Server and no Azure dependency.
+///		Hosts the Web API in memory for every integration test, with no reachable SQL Server, no Azure dependency and no reachable DM Auth.
+///		DM Auth is configured at an ".invalid" authority with a static OpenID Connect configuration, and its endpoints are answered by <see cref="DmAuthStub"/>.
 ///		Settings are supplied through <see cref="HostingAbstractionsWebHostBuilderExtensions.UseSetting"/> so that Program.cs sees them before it registers services.
 /// </summary>
 public class DMFitnessApiFactory
@@ -18,7 +25,7 @@ public class DMFitnessApiFactory
 		"Server=tcp:127.0.0.1,1;Database=DMFitness;Integrated Security=True;TrustServerCertificate=True;Connect Timeout=1;ConnectRetryCount=0";
 
 	/// <summary>
-	///		Points the host at the unreachable database, turns the Key Vault requirement off and leaves telemetry unconfigured.
+	///		Points the host at the unreachable database, turns the Key Vault requirement off, leaves telemetry unconfigured and stubs DM Auth.
 	/// </summary>
 	/// <param name="builder">
 	///		The web host builder to configure.
@@ -50,5 +57,35 @@ public class DMFitnessApiFactory
 		builder.UseSetting(
 			"AzureMonitor:EnableLiveMetrics",
 			"false");
+
+		builder.UseSetting(
+			DmAuthSettings.AuthorityKey,
+			DmAuthStub.Authority);
+		builder.UseSetting(
+			DmAuthSettings.ClientIdKey,
+			DmAuthStub.ClientId);
+		builder.UseSetting(
+			DmAuthSettings.ClientSecretKey,
+			DmAuthStub.ClientSecret);
+
+		builder.ConfigureTestServices(services =>
+		{
+			// A static configuration replaces discovery, so the handler never fetches DM Auth's metadata.
+			services.PostConfigure<OpenIdConnectOptions>(
+				OpenIdConnectDefaults.AuthenticationScheme,
+				options =>
+				{
+					var configuration = DmAuthStub.CreateConfiguration();
+
+					options.Configuration = configuration;
+					options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
+				});
+
+			// Every call the API makes to DM Auth (code exchange, refresh, revocation) goes through this named client, so the stub answers all of them.
+			services
+				.AddHttpClient(DmAuthTokenClient.HttpClientName)
+				.ConfigurePrimaryHttpMessageHandler(() =>
+					new DmAuthStub());
+		});
 	}
 }

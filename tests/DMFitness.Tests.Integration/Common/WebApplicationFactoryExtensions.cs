@@ -1,4 +1,5 @@
 using DMFitness.Application.Common.Interfaces;
+using DMFitness.Web.Common.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -41,4 +42,49 @@ public static class WebApplicationFactoryExtensions
 					services.AddSingleton(runner);
 				});
 			});
+
+	/// <summary>
+	///		Derives a host whose calls to DM Auth are answered by <paramref name="stub"/>, so the test can shape and inspect them.
+	/// </summary>
+	/// <param name="factory">
+	///		The factory to derive from.
+	/// </param>
+	/// <param name="stub">
+	///		The stub that replaces the factory's default one.
+	/// </param>
+	/// <returns>
+	///		The derived factory, which the caller disposes.
+	/// </returns>
+	public static WebApplicationFactory<Program> WithDmAuthStub(
+		this WebApplicationFactory<Program> factory,
+		DmAuthStub stub) =>
+			factory.WithWebHostBuilder(builder =>
+				builder.ConfigureTestServices(services =>
+					services
+						.AddHttpClient(DmAuthTokenClient.HttpClientName)
+						.ConfigurePrimaryHttpMessageHandler(() =>
+							stub)));
+
+	/// <summary>
+	///		Creates a client that behaves like a browser for the sign-in flow: it keeps cookies and does not follow redirects.
+	/// </summary>
+	/// <param name="factory">
+	///		The host to call.
+	/// </param>
+	/// <param name="baseAddress">
+	///		The base address, whose scheme decides whether requests are HTTPS.
+	/// </param>
+	/// <returns>
+	///		The client, which the caller disposes.
+	/// </returns>
+	public static HttpClient CreateBrowser(
+		this WebApplicationFactory<Program> factory,
+		string baseAddress = "http://localhost") =>
+			factory.CreateClient(
+				new WebApplicationFactoryClientOptions
+				{
+					AllowAutoRedirect = false,
+					BaseAddress = new Uri(baseAddress),
+					HandleCookies = true
+				});
 }

@@ -75,9 +75,43 @@ from the Actions tab. It has two jobs, and any failing command fails the check.
   `KeyVault:Uri`; without it the API stops at startup.
 - **Telemetry** is off unless an Application Insights connection string is set, through
   `APPLICATIONINSIGHTS_CONNECTION_STRING` or `AzureMonitor:ConnectionString`.
-- **Authentication** is deliberately absent. Sign-in through DM Auth SSO comes later.
+- **Authentication** is sign-in through DM Auth SSO, and it needs three keys:
+  - `Authentication:DmAuth:Authority` is DM Auth's address. `appsettings.Development.json` sets it
+    to `https://localhost:7259`.
+  - `Authentication:DmAuth:ClientId` and `Authentication:DmAuth:ClientSecret` are the client id
+    and secret DM Auth generates when you register DM Fitness as a client. No committed file holds
+    them: set them with `dotnet user-secrets` locally, and in Key Vault everywhere else.
+
+  If any of the three is missing or empty, the API stops at startup with an error naming the key.
+
+### Registering DM Fitness in DM Auth
+
+Do this once, against a local DM Auth (`https://localhost:7259`). In DM Auth's dashboard, open
+**Clients** and register a new client with:
+
+- **Client type:** Confidential.
+- **Redirect URI:** `http://localhost:5080/signin-oidc`. DM Auth accepts `http` here only because
+  the host is `localhost`.
+- **Allowed scopes:** `openid`, `profile`, `email` and `offline_access`.
+
+DM Auth then shows the generated client id and client secret, once. Copy both before closing the
+dialog: the secret is not shown again.
+
+### Setting the client id and secret
+
+Run these from the repository root, with the values DM Auth showed you in place of the
+placeholders:
+
+```sh
+dotnet user-secrets set "Authentication:DmAuth:ClientId" "<client-id>" --project src/DMFitness.Web
+dotnet user-secrets set "Authentication:DmAuth:ClientSecret" "<client-secret>" --project src/DMFitness.Web
+```
+
+User secrets live in your user profile, outside the repository, so they are never committed.
 
 ## Checking it by hand
+
+The API starts only with the three DM Auth keys set (see Configuration).
 
 1. Run the API: `dotnet run --project src/DMFitness.Web` (listens on `http://localhost:5080`).
 2. Run the client: `npm run dev` in `src/DMFitness.Client` (serves `http://localhost:5173`).
@@ -85,6 +119,16 @@ from the Actions tab. It has two jobs, and any failing command fails the check.
    the browser's network tab shows the `/health` request. The page rendering `Healthy` from
    `:5080` while it is served from `:5173` is also the CORS check.
 4. Stop the API and reload the page. It shows the error state instead.
+
+Sign-in, which needs a local DM Auth running on `https://localhost:7259` and the client id and
+secret set as above:
+
+1. Run the API and the client as above.
+2. Open `http://localhost:5173` while signed out. The header shows **Sign in**.
+3. Select **Sign in**. The browser goes to DM Auth; sign in there, and you come back to the client.
+4. The header shows your name and **Sign out**.
+5. Open `http://localhost:5173/account`. The **Account** page shows your name and email.
+6. Select **Sign out**. The header shows **Sign in** again.
 
 Readiness, which needs SQL Server:
 

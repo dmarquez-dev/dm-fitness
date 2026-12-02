@@ -1,0 +1,49 @@
+{
+  "id": "20261202-0008-dm-auth-sso",
+  "name": "dm-auth-sso",
+  "scope": "standard",
+  "branchType": "feat",
+  "integration": "pr",
+  "status": "WRAPPED",
+  "brief": "Add sign-in through DM Auth SSO to DM Fitness as a backend-for-frontend. The API becomes a confidential OIDC client of DM Auth (Authorization Code + PKCE S256, query response mode, client_secret_post, scopes openid profile email offline_access) using Microsoft's OpenIdConnect handler and a cookie session (HttpOnly, SameSite=Lax, Secure over HTTPS) that holds the tokens server-side, refreshes the 15-minute access token through the rotating refresh token, and ends when a refresh fails. Every endpoint is protected by default except health, sign-in and OpenAPI; unauthenticated calls get 401, state-changing calls need an X-CSRF header, and CORS allows credentials from named origins only. /api/auth/login, /api/auth/me and /api/auth/logout (with refresh-token revocation) are added, with an Application-layer current-user abstraction. The client sends credentials and the CSRF header, gains an auth provider, a header with Sign in / Sign out, and a guarded /account page, mobile-first and WCAG 2.2 AA. Tests stub DM Auth and the API; the README documents client registration and a manual round trip.",
+  "started": "2026-12-02T00:08:39Z",
+  "ended": "2026-12-02T20:55:46Z",
+  "parent": null,
+  "children": [],
+  "runs": [
+    {
+      "cc": "2cc7718a-9710-46a9-bb87-e912dc5db1db",
+      "phase": "discuss",
+      "sir": "1.0.62",
+      "started": "2026-12-02T00:08:39Z",
+      "ended": "2026-12-02T00:15:25Z",
+      "outcome": "complete"
+    },
+    {
+      "cc": "70ecf573-0e68-4be6-b799-880f5202af2e",
+      "phase": "spec",
+      "sir": "1.0.62",
+      "started": "2026-12-02T00:17:35Z",
+      "ended": "2026-12-02T00:50:25Z",
+      "outcome": "complete"
+    },
+    {
+      "cc": "5c5a47d1-cb27-4215-add8-8c127459ac5d",
+      "phase": "implement",
+      "sir": "1.0.62",
+      "started": "2026-12-02T00:58:07Z",
+      "ended": "2026-12-02T02:25:25Z",
+      "outcome": "complete"
+    },
+    {
+      "cc": "25e16e87-0223-485b-994b-440018ce7321",
+      "phase": "review",
+      "sir": "1.0.62",
+      "started": "2026-12-02T02:36:53Z",
+      "ended": "2026-12-02T20:55:46Z",
+      "outcome": "complete"
+    }
+  ],
+  "metrics": { "userInteractions": 4, "escalationsRaised": 3, "reviewRounds": 0 },
+  "pushed": true
+}
