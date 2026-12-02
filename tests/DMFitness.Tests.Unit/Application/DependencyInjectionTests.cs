@@ -2,6 +2,7 @@ using DMFitness.Application;
 using DMFitness.Application.Common.Interfaces;
 using DMFitness.Application.Common.Messaging;
 using DMFitness.Application.Common.Results;
+using DMFitness.Application.Features.Auth.Queries.GetCurrentUser;
 using DMFitness.Application.Features.Health.DTOs;
 using DMFitness.Application.Features.Health.Queries.GetHealth;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,6 +55,36 @@ public class DependencyInjectionTests
 			new HealthDto(
 				HealthState.Degraded,
 				checks));
+	}
+
+	[Fact]
+	public async Task AddApplication_WithSubstituteCurrentUser_DispatchesGetCurrentUserQueryToItsHandler()
+	{
+		// Arrange
+		var currentUser = Substitute.For<ICurrentUser>();
+		currentUser.Subject.Returns("user-123");
+		currentUser.Name.Returns("Ada Lovelace");
+		currentUser.Email.Returns("ada@example.com");
+
+		_services.AddLogging();
+		_services.AddApplication();
+		_services.AddSingleton(currentUser);
+
+		using var provider = _services.BuildServiceProvider(validateScopes: true);
+		using var scope = provider.CreateScope();
+		var dispatcher = scope.ServiceProvider.GetRequiredService<IDispatcher>();
+
+		// Act
+		var result = await dispatcher.QueryAsync(
+			new GetCurrentUserQuery(),
+			CancellationToken.None);
+
+		// Assert
+		result.Should().Be(
+			new CurrentUserDto(
+				"user-123",
+				"Ada Lovelace",
+				"ada@example.com"));
 	}
 
 	[Fact]
