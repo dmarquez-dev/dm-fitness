@@ -1,9 +1,13 @@
 using System.Text.Json.Serialization;
 using DMFitness.Application;
 using DMFitness.Infrastructure;
+using DMFitness.Web.Common.Authentication;
 using DMFitness.Web.Common.Configuration;
 using DMFitness.Web.Common.Errors;
+using DMFitness.Web.Common.Security;
+using DMFitness.Web.Features.Auth;
 using DMFitness.Web.Features.Health;
+using Microsoft.Net.Http.Headers;
 using Microsoft.OpenTelemetry;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -35,15 +39,18 @@ if (appInsightsConnectionString is not null)
 	});
 }
 
-var allowedOrigins = builder.Configuration
-	.GetSection("Cors:AllowedOrigins")
-	.Get<string[]>() ?? [];
+var clientOrigins = ClientOrigins.Read(builder.Configuration);
+
+var dmAuthSettings = DmAuthSettings.Read(builder.Configuration);
 
 var openApiEnabled = builder.Configuration.GetValue<bool>("OpenApi:Enabled");
 
 builder.Services
 	.AddApplication()
 	.AddInfrastructure(builder.Configuration);
+
+builder.Services.AddSingleton(clientOrigins);
+builder.Services.AddDmAuthAuthentication(dmAuthSettings);
 
 builder.Services.ConfigureHttpJsonOptions(options =>
 	options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -54,9 +61,17 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddCors(options =>
 	options.AddDefaultPolicy(policy =>
 		policy
-			.WithOrigins(allowedOrigins)
-			.WithMethods(HttpMethods.Get)
-			.AllowAnyHeader()));
+			.WithOrigins([.. clientOrigins.Values])
+			.WithMethods(
+				HttpMethods.Get,
+				HttpMethods.Post,
+				HttpMethods.Put,
+				HttpMethods.Patch,
+				HttpMethods.Delete)
+			.WithHeaders(
+				HeaderNames.ContentType,
+				CsrfHeaderMiddleware.HeaderName)
+			.AllowCredentials()));
 
 builder.Services.AddOpenApi();
 
@@ -65,11 +80,20 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseCors();
 
+// The anti-forgery check runs before authentication and authorization, so a request without the header is refused whatever its session.
+app.UseMiddleware<CsrfHeaderMiddleware>();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
 if (openApiEnabled)
 {
-	app.MapOpenApi();
+	app
+		.MapOpenApi()
+		.AllowAnonymous();
 }
 
 app.MapHealthEndpoints();
+app.MapAuthEndpoints();
 
 app.Run();

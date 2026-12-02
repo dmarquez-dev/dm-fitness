@@ -13,6 +13,7 @@ public static class HealthEndpoints
 	/// <summary>
 	///		Maps GET /health, which runs the live checks, and GET /health/ready, which runs the live and ready checks.
 	///		Both return 200 when the status is Healthy or Degraded and 503 when it is Unhealthy, with the same body.
+	///		Both are anonymous, exempt from the default-deny fallback policy.
 	/// </summary>
 	/// <param name="app">
 	///		The route builder to map the endpoints on.
@@ -24,7 +25,8 @@ public static class HealthEndpoints
 	{
 		var group = app
 			.MapGroup("/health")
-			.WithTags("Health");
+			.WithTags("Health")
+			.AllowAnonymous();
 
 		group
 			.MapGet(
