@@ -1,0 +1,205 @@
+{
+  "session": "20261202-0008-dm-auth-sso",
+  "createdAt": "2026-12-02T00:49:45Z",
+  "track": "standard",
+  "baseBranch": "main",
+  "contracts": [
+    "contracts/application-auth.cs",
+    "contracts/auth-api.openapi.yaml",
+    "contracts/client-auth.md",
+    "contracts/client-ui.md"
+  ],
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Application: ICurrentUser abstraction and GetCurrentUser query with unit tests",
+      "agent": "sir-backend-engineer",
+      "domain": "backend",
+      "owns": [
+        "src/DMFitness.Application/**",
+        "tests/DMFitness.Tests.Unit/**"
+      ],
+      "dependsOn": [],
+      "acceptance": [
+        "Contract conformance (D4). `ICurrentUser`, `GetCurrentUserQuery` and `CurrentUserDto` exist at the source paths `contracts/application-auth.cs` names, with those signatures, and are declared nowhere else in `src/`: `grep -rn -E '(interface ICurrentUser\\b|record GetCurrentUserQuery\\b|record CurrentUserDto\\b)' src --include=*.cs --exclude-dir=obj --exclude-dir=bin` prints exactly 3 lines, each under `src/DMFitness.Application/` (predicate checked: of `public interface ICurrentUser`, `public record GetCurrentUserQuery`, `public record CurrentUserDto(`, `public interface ICurrentUserAccessor`, `public record CurrentUserDtoX(` it matches the first 3).",
+        "Query handler, per backend-conventions.md section 2 (Queries: return the DTO directly, no result wrapper) and dotnet-format.md section 10 (Handler: sealed class, primary constructor). `src/DMFitness.Application/Features/Auth/Queries/GetCurrentUser/GetCurrentUserQueryHandler.cs` declares a sealed `GetCurrentUserQueryHandler(ICurrentUser currentUser) : IQueryHandler<GetCurrentUserQuery, CurrentUserDto?>`. Evidence: inspection.",
+        "Signed-in mapping. A test in `tests/DMFitness.Tests.Unit/Application/Features/Auth/Queries/GetCurrentUser/GetCurrentUserQueryHandlerTests.cs`, with a substitute `ICurrentUser` returning a subject, name and email, asserts the handler returns a `CurrentUserDto` equal to those three values. Shown able to fail by an injected defect in `GetCurrentUserQueryHandler.cs` (file and line reported).",
+        "Absent claims pass through. A test in the same file asserts that with a non-null subject and null `Name` and `Email`, the handler returns a `CurrentUserDto` with that `Sub` and null `Name` and `Email`. Shown able to fail by an injected defect.",
+        "Signed out. A test in the same file asserts the handler returns null when `ICurrentUser.Subject` is null, and (as a second `InlineData` case or a second test) when it is whitespace. Shown able to fail by an injected defect.",
+        "Registered through the existing scan (no new registration method). A test in `tests/DMFitness.Tests.Unit/Application/DependencyInjectionTests.cs` builds a service collection with logging, `AddApplication()` and a substitute `ICurrentUser`, dispatches `new GetCurrentUserQuery()` through `IDispatcher.QueryAsync`, and receives the DTO built from the substitute. Shown able to fail by an injected defect in `src/DMFitness.Application/DependencyInjection.cs` or in the handler.",
+        "Application stays free of ASP.NET Core, per backend-conventions.md section 1 (Layer Dependencies: Web is the composition root). `grep -c '<PackageReference' src/DMFitness.Application/DMFitness.Application.csproj` prints 3 (measured 3 at c9e0489, preserved) and `grep -rn -E 'using Microsoft\\.AspNetCore|HttpContext|ClaimsPrincipal' src/DMFitness.Application --include=*.cs --exclude-dir=obj --exclude-dir=bin` prints nothing.",
+        "Public API documented, per dotnet-format.md section 9. `dotnet build src/DMFitness.Application/DMFitness.Application.csproj --no-incremental 2>&1 | grep -c ': warning '` prints 0 (predicate checked: it counts a `Foo.cs(1,1): warning CS1591: ...` line and not the `0 Warning(s)` summary line).",
+        "Unit test conventions, per backend-conventions.md section 9 and dotnet-format.md section 12. Every new test method is named `MethodName_Scenario_ExpectedResult`, is laid out Arrange/Act/Assert, asserts with AwesomeAssertions and substitutes with NSubstitute (evidence: inspection). No new test dependency: `sha256sum tests/DMFitness.Tests.Unit/DMFitness.Tests.Unit.csproj` prints `3f3c1ec4a804073d0967970f36de64b0f583e139484006b0d67182dbfaf3fefe` (measured at c9e0489 in this worktree).",
+        "`dotnet test tests/DMFitness.Tests.Unit/DMFitness.Tests.Unit.csproj` exits 0 with 0 failed and 0 skipped; the report states the totals it printed."
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "Web: OIDC + cookie session, auth endpoints, refresh, logout, CSRF header check, credentialed CORS, configuration, integration tests",
+      "agent": "sir-backend-engineer",
+      "domain": "backend",
+      "owns": [
+        "src/DMFitness.Web/**",
+        "tests/DMFitness.Tests.Integration/**"
+      ],
+      "dependsOn": ["T1"],
+      "acceptance": [
+        "One new dependency, version-matched (spec Assumptions; Gate 2 E2). `grep -c '<PackageReference' src/DMFitness.Web/DMFitness.Web.csproj` prints 5 (4 at c9e0489), and the added one is `Microsoft.AspNetCore.Authentication.OpenIdConnect` with `Version=\"10.0.15\"`, the same version as `Microsoft.AspNetCore.OpenApi` in that file. The integration test project gains no dependency: `sha256sum tests/DMFitness.Tests.Integration/DMFitness.Tests.Integration.csproj` prints `cc5057e13c5598138ce87d4bd3549f2e13e4a9f9a998df2c61ee921adacea8f1` (measured at c9e0489 in this worktree).",
+        "User secrets work on the Web project (D10, D17). `grep -c '<UserSecretsId>' src/DMFitness.Web/DMFitness.Web.csproj` prints 1 (0 at c9e0489).",
+        "Configuration values (D10, contracts/auth-api.openapi.yaml). `node -e \"const d=require('./src/DMFitness.Web/appsettings.Development.json').Authentication.DmAuth; console.log(d.Authority)\"` prints `https://localhost:7259`, and in `src/DMFitness.Web/appsettings.json` the keys `Authentication:DmAuth:Authority`, `ClientId` and `ClientSecret` are present with value null (ADR-008 null placeholders). No committed appsettings file holds a ClientSecret string: `grep -rn -E '\"ClientSecret\"[[:space:]]*:[[:space:]]*\"' src --include='appsettings*.json'` prints nothing (predicate checked: it matches `\"ClientSecret\": \"abc\"` and not `\"ClientSecret\": null`).",
+        "Startup fails naming the missing key (D10), per the backend discipline's Configuration rule (validated once at startup, a missing value fails startup). A theory in `tests/DMFitness.Tests.Integration/Configuration/` with one case for each of `Authentication:DmAuth:Authority`, `Authentication:DmAuth:ClientId` and `Authentication:DmAuth:ClientSecret` sets that key to empty through `WithWebHostBuilder`/`UseSetting` and asserts `CreateClient()` throws `InvalidOperationException` whose message contains the full key name. Shown able to fail by an injected defect in the validation (file and line reported).",
+        "D1 challenge. An integration test sends `GET /api/auth/login` with no session and asserts 302 whose `Location` starts with the stubbed authority's authorization endpoint and whose query has `response_type=code`, `code_challenge_method=S256`, a non-empty `code_challenge`, a `scope` containing `openid`, `profile`, `email` and `offline_access`, a `redirect_uri` ending `/signin-oidc`, and no `response_mode=form_post`. Shown able to fail by an injected defect (for example dropping `offline_access` or the query response mode).",
+        "Tests never reach DM Auth (D11). The integration factory sets `Authentication:DmAuth:Authority` to an `https://` URI whose host ends `.invalid` (RFC 2606, so any real call fails), gives the OIDC handler a static `OpenIdConnectConfiguration` (no discovery fetch), and routes the token and revocation calls to an in-memory stub handler. Evidence: inspection of `tests/DMFitness.Tests.Integration/Common/`.",
+        "D2 unauthenticated. An integration test sends `GET /api/auth/me` with no session and asserts 401, `Content-Type` `application/problem+json` and no `Location` header; the cookie handler's redirect events answer 401/403 instead of redirecting, per architecture ADR-007. Shown able to fail by an injected defect (for example making OIDC the default challenge scheme).",
+        "D2 default-deny, per the agreed fallback policy. The authorization fallback policy requires an authenticated user (`grep -rn 'FallbackPolicy' src/DMFitness.Web --include=*.cs --exclude-dir=obj --exclude-dir=bin` prints at least 1 line, 0 at c9e0489), and `/api/auth/me` and `/api/auth/logout` are protected by it rather than by an endpoint-level opt-in (evidence: inspection of `Features/Auth/AuthEndpoints.cs`).",
+        "D2 anonymous endpoints, preserved and newly tested. The existing tests in `tests/DMFitness.Tests.Integration/Health/HealthEndpointTests.cs`, `Health/ReadinessEndpointTests.cs` and `Common/OpenApiTests.cs` keep every test method they had at c9e0489 with its assertions, and pass; under the fallback policy they discriminate: shown able to fail by removing the anonymous marking from the health group and, separately, from the OpenAPI document (each injection, its command and its revert reported).",
+        "D3 allowed returnUrl. An integration test drives the full round trip in memory: `GET /api/auth/login?returnUrl=http://localhost:5173/account`, then `GET /signin-oidc?code=...&state=<state from the challenge>` with the challenge's cookies, the stub token endpoint answering with an ID token signed by a key the static configuration trusts and carrying the challenge's `nonce`. It asserts the callback answers a redirect whose `Location` is exactly `http://localhost:5173/account` and sets the session cookie. Shown able to fail by an injected defect in the returnUrl validation.",
+        "D3 rejected returnUrl. A theory through the same round trip, with one `InlineData` case each for `http://evil.example/account`, `//evil.example/account`, `/account` and `javascript:alert(1)`, asserts the callback's `Location` is exactly `http://localhost:5173/` (the first configured origin's root). Shown able to fail by an injected defect that honours any absolute URL.",
+        "D4 who-am-I. With a session from the round trip, an integration test sends `GET /api/auth/me` without an `X-CSRF` header and asserts 200 with a JSON body whose properties are exactly `sub`, `name` and `email`, equal to the ID token's claims. The endpoint dispatches `GetCurrentUserQuery` through `IDispatcher` (contracts/application-auth.cs) and the Web layer's `ICurrentUser` implementation is registered scoped; null from the query maps to 401 ProblemDetails. Shown able to fail by an injected defect in the `ICurrentUser` implementation.",
+        "Endpoint shape, per dotnet-guidelines.md sections 9.2 and 9.3. `src/DMFitness.Web/Features/Auth/AuthEndpoints.cs` declares a static class with one `MapAuthEndpoints(this IEndpointRouteBuilder app)` that creates `MapGroup(\"/api/auth\")` and maps `login`, `me` and `logout` as named `private static` async handlers taking a `CancellationToken`, returning `TypedResults` with typed `Results<...>` unions; `Program.cs` calls it. Evidence: inspection.",
+        "D5 logout. With a session, an integration test sends `POST /api/auth/logout` with `X-CSRF: 1` and asserts 204, a `Set-Cookie` that deletes the session cookie, and that the stub revocation endpoint received one form POST whose `token` field equals the refresh token the stub token endpoint issued. Shown able to fail by an injected defect.",
+        "D5 revocation failure still signs out. With the stub revocation endpoint answering 500 (or throwing), an integration test asserts `POST /api/auth/logout` with `X-CSRF: 1` still answers 204 and deletes the session cookie. Shown able to fail by an injected defect that propagates the revocation error.",
+        "D6 cookie flags over HTTP. An integration test asserts the session cookie set by the round trip over `http://` carries `httponly` and `samesite=lax` and does not carry `secure`. Shown able to fail by an injected defect.",
+        "D6 Secure over HTTPS. An integration test running the round trip with an `https://` base address asserts the session cookie carries `secure`. Shown able to fail by an injected defect (for example `CookieSecurePolicy.None`).",
+        "D6 OIDC cookies. An integration test asserts every `Set-Cookie` on the 302 from `GET /api/auth/login` (the correlation and nonce cookies) carries `httponly` and `samesite=lax`. Shown able to fail by an injected defect.",
+        "D6 no token reaches JavaScript. The stub token endpoint issues sentinel access, ID and refresh token strings; an integration test asserts that none of them appears in any response body of the round trip and of `GET /api/auth/me`, and that every `Set-Cookie` header in the round trip carries `httponly`. Shown able to fail by an injected defect that echoes a token.",
+        "D7 header required. A theory with one case each for `POST`, `PUT`, `PATCH` and `DELETE` to `/api/auth/logout`, with a session and without `X-CSRF`, asserts 400 with `Content-Type` `application/problem+json`; for the `POST` case it also asserts the stub revocation endpoint received nothing (the handler never ran). Shown able to fail by an injected defect in the check.",
+        "D7 header value. An integration test asserts `POST /api/auth/logout` with a session and `X-CSRF: 0` answers 400. Shown able to fail by an injected defect that accepts any value.",
+        "D8 refresh. With a session whose saved access token is already expired (by the stub's `expires_in`, with no sleep and no wall-clock dependence, per the test discipline's Determinism rule), an integration test sends `GET /api/auth/me` and asserts 200, that the stub token endpoint received one form POST with `grant_type=refresh_token`, `client_id`, `client_secret` (client_secret_post) and the original refresh token, and that a following `POST /api/auth/logout` revokes the rotated refresh token the stub returned, not the original. Shown able to fail by an injected defect.",
+        "D8 failed refresh. With the stub token endpoint answering 400 `invalid_grant` to the refresh, an integration test asserts `GET /api/auth/me` answers 401. Shown able to fail by an injected defect that keeps the principal.",
+        "Outbound calls, per dotnet-guidelines.md section 5.1 (HttpClientFactory) and the backend discipline's Async rule (a timeout on every call crossing a process boundary). The refresh and revocation calls go through `IHttpClientFactory` with a configured timeout and pass a `CancellationToken`; `grep -rn -F 'new HttpClient(' src --include=*.cs --exclude-dir=obj --exclude-dir=bin` prints nothing (predicate checked: matches `var c = new HttpClient(handler);`, not `httpClientFactory.CreateClient(\"DmAuth\")`). No log statement in `src/DMFitness.Web` writes a token or the client secret (backend discipline, Logging; evidence: inspection).",
+        "D9 credentialed preflight. A theory in `tests/DMFitness.Tests.Integration/Common/CorsTests.cs` with one case each for `GET`, `POST`, `PUT`, `PATCH` and `DELETE`, preflighting from `http://localhost:5173` with `Access-Control-Request-Headers: content-type,x-csrf`, asserts `Access-Control-Allow-Origin: http://localhost:5173`, `Access-Control-Allow-Credentials: true`, the method allowed, and allowed headers containing `x-csrf` and `content-type` (case-insensitive). Shown able to fail by an injected defect (for example removing `AllowCredentials`).",
+        "D9 unlisted origin. A test in the same file asserts a `POST` preflight from `http://localhost:5174` gets no header whose name starts `Access-Control-Allow-`. Shown able to fail by an injected defect that allows any origin.",
+        "D9 wildcard refused. An integration test sets `Cors:AllowedOrigins:0` to `*` and asserts `CreateClient()` throws `InvalidOperationException` whose message contains `Cors:AllowedOrigins`. Shown able to fail by removing the check.",
+        "Integration test conventions, per backend-conventions.md section 9. New test methods are named `MethodName_Scenario_ExpectedResult`, laid out Arrange/Act/Assert, use AwesomeAssertions, and each seeds its own session; the new auth-flow test classes (sign-in, callback, me, logout, refresh, cookies, CSRF) are under `tests/DMFitness.Tests.Integration/Auth/`, while the startup-configuration theory and the CORS tests stay in `Configuration/` and `Common/CorsTests.cs` as the criteria above place them (evidence: inspection).",
+        "Public API documented, per dotnet-format.md section 9, and D11 build. `dotnet build src/DMFitness.sln --no-incremental 2>&1 | grep -c ': warning '` prints 0 and the build exits 0.",
+        "D11 tests. `dotnet test src/DMFitness.sln` exits 0 with 0 failed and 0 skipped in both test projects; the report states the totals it printed."
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "Client auth module: credentialed fetch wrapper with X-CSRF, authApi, query options, AuthProvider, useAuth, RequireAuth, Vitest",
+      "agent": "sir-frontend-engineer",
+      "domain": "frontend",
+      "owns": [
+        "src/DMFitness.Client/src/api/client.ts",
+        "src/DMFitness.Client/src/api/client.test.ts",
+        "src/DMFitness.Client/src/api/authApi.ts",
+        "src/DMFitness.Client/src/api/authApi.test.ts",
+        "src/DMFitness.Client/src/api/authQueries.ts",
+        "src/DMFitness.Client/src/api/healthApi.test.ts",
+        "src/DMFitness.Client/src/types/auth.ts",
+        "src/DMFitness.Client/src/auth/**",
+        "src/DMFitness.Client/src/test/**"
+      ],
+      "dependsOn": [],
+      "acceptance": [
+        "Contract conformance. Every export `contracts/client-auth.md` declares for a T3 file exists in that file with that type, and `CurrentUser`, `authApi`, `navigateTo`, `AuthProvider`, `useAuth` and `RequireAuth` are each declared in exactly one file under `src/DMFitness.Client/src` (evidence: inspection, plus `npm --prefix src/DMFitness.Client run build` exiting 0).",
+        "D12 credentials on reads. A test in `src/DMFitness.Client/src/api/client.test.ts`, against a stubbed `fetch` (vitest-guidelines.md section 7, Testing the fetch wrapper), asserts `apiClient.get` calls `fetch` with `credentials: 'include'` and with no `X-CSRF` header. Shown able to fail by an injected defect in `client.ts` (file and line reported).",
+        "D12 credentials and anti-forgery header on writes. A test in the same file, with one case each for `apiClient.post`, `apiClient.patch` and `apiClient.delete`, asserts `fetch` is called with `credentials: 'include'` and header `X-CSRF` equal to `1`, and for `post` with a body also `Content-Type: application/json`. Shown able to fail by an injected defect in `client.ts`.",
+        "D12 comment gone. `grep -c '[Nn]o credentials' src/DMFitness.Client/src/api/client.ts` prints 0 (1 at c9e0489).",
+        "Only the wrapper calls fetch, per frontend-conventions.md section 2 (Server state rules) and react-format.md section 7. `grep -rlE '\\bfetch\\(' src/DMFitness.Client/src --include=*.ts --include=*.tsx --exclude='*.test.ts' --exclude='*.test.tsx'` lists only `src/DMFitness.Client/src/api/client.ts` (predicate checked: of a `await fetch(...)` line, `vi.stubGlobal('fetch', fetchMock)`, `fetchMock.mock.calls[0]` and `query.refetch()` it matches only the first).",
+        "authApi.me. A test in `src/DMFitness.Client/src/api/authApi.test.ts`, against a stubbed `fetch`, asserts `authApi.me()` issues `GET {VITE_API_BASE_URL}/api/auth/me` and resolves to the body on 200, resolves to null on 401, and rejects with an `ApiError` of status 500 on a 500. Shown able to fail by an injected defect in `authApi.ts`.",
+        "authApi.logout. A test in the same file asserts `authApi.logout()` issues one `POST` to `/api/auth/logout` and resolves on 204. Shown able to fail by an injected defect.",
+        "authApi.loginUrl. A test in the same file asserts `authApi.loginUrl('http://localhost:5173/account?x=1')` returns `http://localhost:5080/api/auth/login?returnUrl=` followed by that URL encoded with `encodeURIComponent`, and that it calls `fetch` zero times. Shown able to fail by an injected defect.",
+        "D13 provider signed in. A test under `src/DMFitness.Client/src/auth/`, with `../api/authApi` mocked at the module boundary (vitest-guidelines.md section 7), asserts that inside `AuthProvider` `useAuth()` settles to `status: 'signedIn'` with `user` equal to the resolved `CurrentUser`. Shown able to fail by an injected defect in `AuthProvider.tsx` or `useAuth.ts`.",
+        "D13 provider signed out. A test in the same folder asserts that when `authApi.me` resolves null (a 401), `useAuth()` settles to `status: 'signedOut'` with `user` null. Shown able to fail by an injected defect.",
+        "Provider error state, per the frontend discipline's Data fetching rule (declared loading and error states). A test asserts that when `authApi.me` rejects, `useAuth()` settles to `status: 'error'`, and that before it settles the status is `'loading'`. Shown able to fail by an injected defect.",
+        "D13 signIn. A test with `../auth/browserNavigation` (or `./browserNavigation`) mocked asserts `signIn()` calls `navigateTo` once with `authApi.loginUrl(window.location.href)`'s result. Shown able to fail by an injected defect.",
+        "D13 signOut. A test asserts `signOut()` calls `authApi.logout` once and afterwards `useAuth()` reports `status: 'signedOut'` and `user` null, and a second test asserts that when `authApi.logout` rejects, `signOut()` rejects and the status stays `'signedIn'`. Shown able to fail by an injected defect.",
+        "useAuth outside the provider throws an `Error` whose message contains `AuthProvider` (contracts/client-auth.md, Error case); a test asserts it. Shown able to fail by an injected defect.",
+        "Auth accessor only, per frontend-conventions.md section 2 (Auth state rules: never import the auth context directly). `grep -rln 'AuthContext' src/DMFitness.Client/src --include=*.ts --include=*.tsx | grep -v '/src/auth/'` prints nothing.",
+        "D14 guard signed out. A test of `RequireAuth`, rendered through `renderWithProviders` inside `AuthProvider` with the browser URL set to `/account`, asserts that when signed out it shows `Redirecting to sign-in...` and calls `navigateTo` exactly once with a URL whose path is `/api/auth/login` and whose `returnUrl` query parameter has pathname `/account`. Shown able to fail by an injected defect in `RequireAuth.tsx`.",
+        "D14 guard signed in. A test asserts `RequireAuth` renders its children when signed in and never calls `navigateTo`. Shown able to fail by an injected defect.",
+        "Guard loading and error states, per the frontend discipline's Data fetching rule. A test asserts `RequireAuth` shows `Checking your sign-in...` while pending, and a second test asserts an element with role `alert` containing `Could not check your sign-in` when `authApi.me` rejects; neither calls `navigateTo`. Shown able to fail by an injected defect.",
+        "Shared render helper, per frontend-conventions.md section 5 and vitest-guidelines.md section 4. `renderWithProviders` keeps the signature `contracts/client-auth.md` states, and every new component test renders through it (evidence: inspection).",
+        "Existing client tests preserved. `sha256sum src/DMFitness.Client/src/api/healthApi.test.ts` prints `a2c4bf92f0a06666af968af94d3921eaf498daaed5a2626effc079cf7cea55cc` (measured at c9e0489 in this worktree) and it passes under `npm --prefix src/DMFitness.Client test`.",
+        "Named exports only, per react-format.md section 3. `grep -rn 'export default' src/DMFitness.Client/src` prints nothing (none at c9e0489; preserved, and newly checked against every file this task adds).",
+        "No new dependency (spec; D16). `sha256sum src/DMFitness.Client/package.json src/DMFitness.Client/package-lock.json` prints `0a830fc649660109e0c15c24c0bd2242cf0e8f4aef890c340b0bcae3b7cc3b54` and `c524a63cac1f852bab5fc2c0387c38cdaae45050bec111aa3eb925ddbe889589` respectively (measured at c9e0489 in this worktree).",
+        "D16 lint. `npm --prefix src/DMFitness.Client run lint` exits 0 (its perfectionist import-order rule encodes react-format.md section 6).",
+        "D16 build. `npm --prefix src/DMFitness.Client run build` exits 0.",
+        "D16 unit tests. `npm --prefix src/DMFitness.Client test` exits 0 with no failed test; the report states the totals it printed."
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "Client UI: AppHeader on every route, /account page behind RequireAuth, AuthProvider mounted, Vitest",
+      "agent": "sir-frontend-engineer",
+      "domain": "frontend",
+      "owns": [
+        "src/DMFitness.Client/src/components/**",
+        "src/DMFitness.Client/src/pages/**",
+        "src/DMFitness.Client/src/router.tsx",
+        "src/DMFitness.Client/src/App.tsx",
+        "src/DMFitness.Client/src/index.css"
+      ],
+      "dependsOn": ["T3"],
+      "acceptance": [
+        "Contract conformance. `AppHeader` (`src/components/AppHeader.tsx`) and `AccountPage` (`src/pages/AccountPage.tsx`) exist as named exports; `router.tsx` maps `/` to `HealthPage` and `/account` to `AccountPage` wrapped in `RequireAuth` imported from `src/auth/RequireAuth.tsx`; the root route renders `AppHeader` above the page; `AuthProvider` is mounted once inside `QueryClientProvider` above every route (contracts/client-ui.md). No auth type, hook or guard is re-declared outside `src/auth/` and `src/types/auth.ts` (evidence: inspection).",
+        "D13 header signed out. A test in `src/DMFitness.Client/src/components/AppHeader.test.tsx`, rendering `<AuthProvider><AppHeader /></AuthProvider>` through `renderWithProviders` with `../api/authApi` mocked, asserts that when `authApi.me` resolves null the banner contains a button named exactly `Sign in` and no button named `Sign out`. Shown able to fail by an injected defect in `AppHeader.tsx` (file and line reported).",
+        "D13 header signed in. A test in the same file asserts that when `authApi.me` resolves a user the banner shows the user's `name` and a button named exactly `Sign out`, and no button named `Sign in`. Shown able to fail by an injected defect.",
+        "Display-name fallback (contracts/client-ui.md). A test in the same file asserts that with `name` null the header shows the user's `email`. Shown able to fail by an injected defect.",
+        "Header loading state, per the frontend discipline's Data fetching rule. A test asserts that while `authApi.me` is pending the header shows neither button. Shown able to fail by an injected defect.",
+        "Header error state, per the frontend discipline's Data fetching rule. A test asserts that when `authApi.me` rejects the header shows the `Sign in` button. Shown able to fail by an injected defect.",
+        "D13 sign-in action. A test with `../auth/browserNavigation` mocked asserts that clicking `Sign in` (via `userEvent`) calls `navigateTo` once with the login URL for the current URL. Shown able to fail by an injected defect.",
+        "D13 sign-out action. A test asserts that clicking `Sign out` calls `authApi.logout` once and the header then shows the `Sign in` button, and that `navigateTo` is never called (no sign-in starts). Shown able to fail by an injected defect.",
+        "Sign-out failure state, per the frontend discipline's Data fetching rule. A test asserts that when `authApi.logout` rejects, an element with role `alert` containing `Could not sign out` appears and the user's name and `Sign out` button remain. Shown able to fail by an injected defect.",
+        "D14 account page. A test in `src/DMFitness.Client/src/pages/AccountPage.test.tsx` asserts that, signed in, the `main` landmark holds a level-1 heading `Account` and shows the user's name and email under the labels `Name` and `Email`. Shown able to fail by an injected defect in `AccountPage.tsx`.",
+        "Account page empty values, per the frontend discipline's Data fetching rule (declared empty state). A test in the same file asserts that with `name` and `email` null the page shows `Not provided` for each. Shown able to fail by an injected defect.",
+        "Pages do not check auth, per frontend-conventions.md section 2 (Auth state rules). `AccountPage.tsx` does not read `useAuth().status` or call `signIn` (`grep -c -E 'status|signIn' src/DMFitness.Client/src/pages/AccountPage.tsx` prints 0); the guard is applied in `router.tsx`.",
+        "D15 native, focusable controls, per the frontend discipline's Accessibility floor. `Sign in` and `Sign out` are `<button type=\"button\">` elements whose classes include a `focus-visible:` indicator (outline or ring); `grep -c 'focus-visible:' src/DMFitness.Client/src/components/AppHeader.tsx` prints at least 1. Target size and 320 px layout are measured in T5.",
+        "/ stays public (D14) and the health page is unchanged. `sha256sum src/DMFitness.Client/src/pages/HealthPage.tsx src/DMFitness.Client/src/pages/HealthPage.test.tsx` prints `2e5fbad0e69c7fb6f9079254fbadc94ee589e7acb4515b4fced7e9f5d81afd8f` and `fe02726f15b83b583401d9f5f297a7b31a34f561108896d3a15b870874b2aa7c` (measured at c9e0489 in this worktree), and the `/` route is not wrapped in `RequireAuth` (evidence: inspection of `router.tsx`).",
+        "Styling, per react-format.md section 5. `grep -rn 'style=' src/DMFitness.Client/src` prints nothing (none at c9e0489) and no `dark:` variant is added: `grep -rn 'dark:' src/DMFitness.Client/src` prints nothing.",
+        "No new dependency. `sha256sum src/DMFitness.Client/package.json src/DMFitness.Client/package-lock.json` prints `0a830fc649660109e0c15c24c0bd2242cf0e8f4aef890c340b0bcae3b7cc3b54` and `c524a63cac1f852bab5fc2c0387c38cdaae45050bec111aa3eb925ddbe889589`.",
+        "D16 lint. `npm --prefix src/DMFitness.Client run lint` exits 0.",
+        "D16 build. `npm --prefix src/DMFitness.Client run build` exits 0.",
+        "D16 unit tests. `npm --prefix src/DMFitness.Client test` exits 0 with no failed test; the report states the totals it printed."
+      ]
+    },
+    {
+      "id": "T5",
+      "title": "Playwright: sign-in and sign-out flows, account guard, target size, 320 px layout, health spec under credentialed CORS",
+      "agent": "sir-test-engineer",
+      "domain": "test",
+      "owns": [
+        "src/DMFitness.Client/tests/e2e/**"
+      ],
+      "dependsOn": ["T4"],
+      "acceptance": [
+        "Health spec preserved under credentials. `src/DMFitness.Client/tests/e2e/health.spec.ts` keeps both tests it had at c9e0489 (`shows the status the API reports when the health check succeeds` and `shows an error alert when the API answers 503`) with their assertions; its stubs add `Access-Control-Allow-Credentials: true` and stub `GET http://localhost:5080/api/auth/me` with 401 so no request leaves the browser unstubbed; both pass.",
+        "D13 signed out to sign-in target. A test in `src/DMFitness.Client/tests/e2e/auth.spec.ts`, with `/api/auth/me` stubbed 401, opens `/`, clicks the `Sign in` button, and asserts the browser requests `http://localhost:5080/api/auth/login` with a `returnUrl` query parameter equal to `http://localhost:5173/` (the login request itself stubbed). Reviewer-reproduced: inject a wrong path into `src/DMFitness.Client/src/api/authApi.ts` `loginUrl` and see it fail.",
+        "D13 signed in, name, sign out. A test in the same file, with `/api/auth/me` stubbed 200 with a `CurrentUser` (type imported from `src/types/auth.ts`) and `POST /api/auth/logout` stubbed 204, asserts the banner shows the user's name, clicks `Sign out`, asserts the logout request carried header `x-csrf: 1`, and asserts the banner then shows `Sign in`. Reviewer-reproduced: inject a defect into the sign-out handler in `src/DMFitness.Client/src/components/AppHeader.tsx` and see it fail.",
+        "D14 guard wired into the router. A test opens `/account` with `/api/auth/me` stubbed 401 and asserts the browser requests `http://localhost:5080/api/auth/login` with a `returnUrl` whose pathname is `/account`. Reviewer-reproduced: remove `RequireAuth` from the `/account` route in `src/DMFitness.Client/src/router.tsx` and see it fail.",
+        "D14 account page signed in. A test opens `/account` with `/api/auth/me` stubbed 200 and asserts the `main` landmark shows the heading `Account`, the user's name and the user's email.",
+        "D15 target size, signed out. A test asserts the `Sign in` button's bounding box is at least 24 by 24 CSS px. Reviewer-reproduced: shrink the button's padding and size in `AppHeader.tsx` below 24 px and see it fail.",
+        "D15 target size, signed in. A test asserts the `Sign out` button's bounding box is at least 24 by 24 CSS px.",
+        "D15 320 px, signed out. At a 320 by 640 viewport, a test asserts `document.documentElement.scrollWidth` is at most `document.documentElement.clientWidth` on `/` signed out.",
+        "D15 320 px, signed in. The same assertion on `/` signed in, with a stubbed user whose name is at least 30 characters long.",
+        "D15 keyboard. A test, signed out, moves focus with the keyboard (`Tab`) until the `Sign in` button is focused, asserts it is focused and that its computed `outline-style` is not `none` or its computed `box-shadow` is not `none`, then presses `Enter` and asserts the login request is made.",
+        "Locators, per playwright-guidelines.md section 4 (role, label or text first; never CSS or XPath). `grep -rn -E 'locator\\(|xpath=' src/DMFitness.Client/tests/e2e` prints nothing (none at c9e0489). Web-first assertions only, per section 5 (evidence: inspection). No test sleeps (`grep -rn 'waitForTimeout' src/DMFitness.Client/tests/e2e` prints nothing).",
+        "Config untouched. `sha256sum src/DMFitness.Client/playwright.config.ts` prints `f911ecb6e611d85e41c8f6061c9ce127b82edcaf6356bca463f39579e8e011da` (measured at c9e0489 in this worktree).",
+        "D16 lint. `npm --prefix src/DMFitness.Client run lint` exits 0 (the lint covers `tests/e2e`).",
+        "D16 e2e. `npm --prefix src/DMFitness.Client run test:e2e` exits 0 with no failed or skipped test, listing every test named above; the report states the totals it printed."
+      ]
+    },
+    {
+      "id": "T6",
+      "title": "Docs: README registration, user secrets and manual sign-in check; roadmap same-site note",
+      "agent": "sir-architect",
+      "domain": "architecture",
+      "owns": [
+        "README.md",
+        "docs/roadmap.md"
+      ],
+      "dependsOn": ["T2", "T4"],
+      "acceptance": [
+        "D17 stale line gone. `grep -c '[Dd]eliberately absent' README.md` prints 0 (1 at c9e0489).",
+        "D17 configuration. README's Configuration section names `Authentication:DmAuth:Authority`, `Authentication:DmAuth:ClientId` and `Authentication:DmAuth:ClientSecret`, says where each comes from (Authority in `appsettings.Development.json` as `https://localhost:7259`; ClientId and ClientSecret through `dotnet user-secrets` locally and Key Vault elsewhere), and that the API stops at startup naming a missing key, as `contracts/auth-api.openapi.yaml` declares and T2's code implements (each statement checked against T2's files; evidence: inspection).",
+        "D17 registration. README explains registering a confidential client in a local DM Auth: client type confidential, redirect URI `http://localhost:5080/signin-oidc`, scopes `openid profile email offline_access`, and that DM Auth shows the generated client id and secret once. Every DM Auth fact it states is checked against `../dm-auth` (file named in the report). `grep -c 'http://localhost:5080/signin-oidc' README.md` prints at least 1 (0 at c9e0489).",
+        "D17 secrets. README gives the `dotnet user-secrets set` commands for the client id and secret with `--project src/DMFitness.Web`, using placeholder values, never a real secret.",
+        "D17 manual round trip. README's Checking it by hand section adds the sign-in round trip in the terms of `contracts/client-ui.md`: open the client signed out and see **Sign in**, sign in at DM Auth, see your name in the header, open `/account` and see your name and email, sign out and see **Sign in** again. These are the steps the Gate 3 human check (D20) follows.",
+        "D18 same-site note. `awk '/^10\\. Azure deployment/,/^$/' docs/roadmap.md | grep -c -E '[Ss]ame[- ][Ss]ite'` prints at least 1 (0 at c9e0489; predicate checked on a sample item 10 carrying the phrase), and the item states that the client and API must be served on the same site, or the API behind the client's origin, for the `SameSite=Lax` session cookie to reach the API. No other roadmap item's wording changes (evidence: inspection)."
+      ]
+    }
+  ]
+}
