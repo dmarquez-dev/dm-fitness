@@ -1,8 +1,9 @@
 # DM Fitness
 
 An ASP.NET Core API (`src/DMFitness.Web` and the layers behind it) and a React client
-(`src/DMFitness.Client`). Today they hold the foundation: a health endpoint wired through every
-layer, and a client health page that shows what the API returns.
+(`src/DMFitness.Client`). Today they hold the foundation (a health endpoint wired through every
+layer, and a client health page that shows what the API returns), sign-in through DM Auth SSO, and
+a read-only exercise catalog seeded from free-exercise-db.
 
 DM Fitness will be a phone-first app for logging workouts and planning training programs. The
 [vision](docs/vision.md) says what it is for, and the [roadmap](docs/roadmap.md) sets out the
@@ -15,8 +16,12 @@ milestones that get it there.
   declares engines `^22.22.2 || ^24.15.0 || >=26.0.0` and Vitest 5 declares
   `^22.12.0 || ^24.0.0 || >=26.0.0`, so npm warns on Node 24 below 24.15.0, Node 22 below
   22.22.2, Node 23 and 25, and anything older.
-- **SQL Server**, as the local named instance `localhost\Dev`. It is needed only for the readiness
-  check (`/health/ready`). Building, the test suites and `/health` run without it.
+- **SQL Server**, as the local named instance `localhost\Dev`. The API's database lives there (see
+  Database), and `dotnet test` needs it for the SQL Server integration tests (see API). Building
+  and `/health` run without it.
+- **The `dotnet-ef` 10 global tool**, to migrate and seed the database. Install it once with
+  `dotnet tool install --global dotnet-ef --version "10.*"`, or move an older one to 10 with
+  `dotnet tool update --global dotnet-ef --version "10.*"`.
 - **Playwright's Chromium**, for `npm run test:e2e`. Install it once with
   `npx playwright install chromium` in `src/DMFitness.Client`. The end-to-end run starts the
   client's dev server on port 5173, so that port must be free (or already serving this client's
@@ -33,6 +38,38 @@ dotnet run --project src/DMFitness.Web
 ```
 
 The API listens on `http://localhost:5080`.
+
+`dotnet test` needs SQL Server. The integration tests that read the exercise catalog run against a
+real server, named by the environment variable `DMFITNESS_TEST_SQLSERVER`: a connection string
+with no `Database` or `Initial Catalog` keyword. When it is unset or empty, they use the local
+instance:
+
+```text
+Server=localhost\Dev;Integrated Security=True;TrustServerCertificate=True;Connect Timeout=5
+```
+
+Each SQL Server test class creates its own database, named `DMFitness_Test_` followed by a new
+GUID, migrates and seeds it, and drops it when the class finishes. The tests never touch the
+`DMFitness` database. Without a reachable server those tests fail rather than skip, and their
+failure message names `DMFITNESS_TEST_SQLSERVER` and the server they tried, so `dotnet test` exits
+non-zero on a machine without SQL Server.
+
+## Database
+
+The API reads its connection string from `ConnectionStrings:FitnessDb`, which
+`appsettings.Development.json` sets to the `DMFitness` database on `localhost\Dev`. The API does
+not migrate or seed at startup. Migrate the database and seed the exercise catalog from the
+repository root, with the `dotnet-ef` 10 global tool (see Prerequisites):
+
+```sh
+dotnet ef database update --project src/DMFitness.Infrastructure --startup-project src/DMFitness.Infrastructure --connection "Server=localhost\Dev;Database=DMFitness;Trusted_Connection=True;TrustServerCertificate=True"
+```
+
+It creates the database if it does not exist, applies the migrations, and then seeds the catalog:
+876 exercises from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (the
+Unlicense), vendored in `src/DMFitness.Infrastructure/Persistence/Seed/` with a `NOTICE.md`
+recording the source commit. Seeding inserts only the exercises not already in the table and
+never updates or deletes a row, so running the command again applies nothing and inserts nothing.
 
 ## Client
 
@@ -64,7 +101,11 @@ The client reads the API's address from `VITE_API_BASE_URL`, which `.env.develop
 `.github/workflows/ci.yml` runs on every pull request into `main`, and can be started by hand
 from the Actions tab. It has two jobs, and any failing command fails the check.
 
-- **api** runs `dotnet build src/DMFitness.sln` and `dotnet test src/DMFitness.sln`, in Release.
+- **api** starts a SQL Server 2025 container (`mcr.microsoft.com/mssql/server:2025-latest`) for
+  the tests, with an `sa` password generated during the run and masked in the log, and waits until
+  it answers a query. It then runs `dotnet build src/DMFitness.sln` and
+  `dotnet test src/DMFitness.sln`, in Release, with `DMFITNESS_TEST_SQLSERVER` pointing at that
+  container.
 - **client** runs `npm ci`, `npm run lint`, `npm run build` and `npm test` in
   `src/DMFitness.Client`, on Node 26. It does not run `npm run test:e2e`.
 
@@ -130,14 +171,25 @@ secret set as above:
 5. Open `http://localhost:5173/account`. The **Account** page shows your name and email.
 6. Select **Sign out**. The header shows **Sign in** again.
 
+The exercise catalog, which needs SQL Server and sign-in as above:
+
+1. Migrate and seed the database with the command under Database. On a new database it applies
+   `AddExerciseCatalog`; on one already migrated it applies nothing.
+2. Run the API and the client as above.
+3. In the browser's developer tools, switch to a phone-width viewport (for example 390 pixels
+   wide), open `http://localhost:5173` and sign in.
+4. Select **Exercises** in the header. The catalog lists seeded exercises, 20 to a page, under a
+   count that reads `876 exercises`.
+5. Type a word such as `curl` in **Search exercises** and select **Search**. The list and the
+   count narrow to matching exercises.
+6. Choose a value in one of the **Muscle**, **Equipment**, **Level** or **Category** filters. The
+   list and the count narrow again.
+7. Select an exercise. Its detail page opens and shows its **Primary muscles** and, where
+   the exercise has them, its **Instructions**.
+
 Readiness, which needs SQL Server:
 
-1. Create the empty database once:
-
-   ```sh
-   sqlcmd -S localhost\Dev -E -C -Q "CREATE DATABASE DMFitness"
-   ```
-
+1. Migrate the database with the command under Database, if you have not already.
 2. Run the API: `dotnet run --project src/DMFitness.Web`.
 3. Open `http://localhost:5080/health/ready`. It shows `status` `Healthy` with a `database` entry
    `Healthy`.
