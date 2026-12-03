@@ -6,6 +6,7 @@ using DMFitness.Web.Common.Configuration;
 using DMFitness.Web.Common.Errors;
 using DMFitness.Web.Common.Security;
 using DMFitness.Web.Features.Auth;
+using DMFitness.Web.Features.Exercises;
 using DMFitness.Web.Features.Health;
 using Microsoft.Net.Http.Headers;
 using Microsoft.OpenTelemetry;
@@ -95,5 +96,6 @@ if (openApiEnabled)
 
 app.MapHealthEndpoints();
 app.MapAuthEndpoints();
+app.MapExerciseEndpoints();
 
 app.Run();
