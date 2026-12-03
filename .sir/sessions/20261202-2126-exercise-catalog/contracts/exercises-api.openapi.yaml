@@ -1,0 +1,182 @@
+# frozen: 20261202-2126-exercise-catalog, Gate 2
+#
+# HTTP surface of the exercise catalog. Implemented by T3 (DMFitness.Web, backed by T1's queries and
+# T2's repository). Consumed by T4 (SQL Server integration tests), T5 (client exerciseApi), T7
+# (Playwright stubs, which must answer as this file says) and T8 (README). Declarations only.
+#
+# Authorization: both operations require a signed-in session (the existing default-deny fallback
+# policy; neither endpoint is marked anonymous). Without a session either answers 401
+# application/problem+json with no Location header, before any parameter is validated and before
+# the database is touched.
+#
+# Validation happens in the Web layer before the query is dispatched, so a 400 never touches the
+# database. Validation order is irrelevant: every failing parameter appears in `errors`.
+#
+# Paging and ordering guarantees consumers may rely on:
+#   - items are ordered by `name` ascending under the database's collation, ties broken by the
+#     exercise's internal id ascending; the order is stable across requests while the table is
+#     unchanged, so walking page 1..n at a fixed pageSize returns every matching exercise exactly once.
+#   - totalCount is the number of exercises matching every supplied filter, independent of paging.
+#   - a page past the last one is not an error: 200 with an empty `items` and the true totalCount.
+#
+# Filter semantics (all supplied filters combine with AND):
+#   - search: trimmed; empty or whitespace means no search. Matches when the exercise name contains
+#     the trimmed text as a literal substring (no wildcard characters: `%`, `_` and `[` match only
+#     themselves), case-insensitively.
+#   - muscle: matches when the exercise's primaryMuscles contains the value. secondaryMuscles are
+#     not searched.
+#   - equipment, level, category: match when the field equals the value. An exercise whose
+#     equipment is null never matches an equipment filter.
+#   - muscle/equipment/level/category: empty or whitespace means no filter. A value outside the
+#     catalog's vocabulary is not an error; it matches nothing (200, empty items, totalCount 0).
+#   The vocabularies are the values present in the seed (client-exercises.md lists them).
+
+openapi: 3.1.0
+info:
+  title: DM Fitness exercise catalog
+  version: 1.0.0
+paths:
+  /api/exercises:
+    get:
+      operationId: listExercises
+      tags: [Exercises]
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema: { type: string }
+          description: After trimming, at most 100 characters; longer answers 400 with errors.search.
+        - name: muscle
+          in: query
+          required: false
+          schema: { type: string }
+        - name: equipment
+          in: query
+          required: false
+          schema: { type: string }
+        - name: level
+          in: query
+          required: false
+          schema: { type: string }
+        - name: category
+          in: query
+          required: false
+          schema: { type: string }
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 10000, default: 1 }
+          description: >
+            1-based. Outside 1..10000, or not an integer (for example "abc"), answers 400 with
+            errors.page.
+        - name: pageSize
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+          description: Outside 1..100, or not an integer, answers 400 with errors.pageSize.
+      responses:
+        '200':
+          description: One page of matching exercises.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExercisePage' }
+        '400':
+          description: >
+            One or more parameters are invalid. The `errors` object has one key per invalid
+            parameter, spelled exactly as the parameter (page, pageSize, search), each with at least
+            one message.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ValidationProblem' }
+        '401':
+          description: No signed-in session.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /api/exercises/{id}:
+    get:
+      operationId: getExercise
+      tags: [Exercises]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+          description: >
+            The exercise's id (a GUID, as returned in ExerciseSummary.id). Any segment is accepted by
+            the route: a value that is not a GUID, or a GUID no exercise has, answers 404.
+      responses:
+        '200':
+          description: The exercise's full detail.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Exercise' }
+        '401':
+          description: No signed-in session.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: No exercise has this id (including a malformed id).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+components:
+  schemas:
+    ExerciseSummary:
+      type: object
+      additionalProperties: false
+      required: [id, name, level, category, equipment, primaryMuscles]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        level: { type: string }
+        category: { type: string }
+        equipment: { type: [string, 'null'] }
+        primaryMuscles: { type: array, items: { type: string } }
+    ExercisePage:
+      type: object
+      additionalProperties: false
+      required: [items, page, pageSize, totalCount]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ExerciseSummary' } }
+        page: { type: integer, description: The page requested (after defaulting). }
+        pageSize: { type: integer, description: The page size requested (after defaulting). }
+        totalCount: { type: integer }
+    Exercise:
+      type: object
+      additionalProperties: false
+      required:
+        [id, name, force, level, mechanic, equipment, primaryMuscles, secondaryMuscles, instructions, category]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        force: { type: [string, 'null'] }
+        level: { type: string }
+        mechanic: { type: [string, 'null'] }
+        equipment: { type: [string, 'null'] }
+        primaryMuscles: { type: array, items: { type: string } }
+        secondaryMuscles: { type: array, items: { type: string } }
+        instructions:
+          type: array
+          items: { type: string }
+          description: In the seed record's order. May be empty.
+        category: { type: string }
+    Problem:
+      type: object
+      required: [status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        traceId: { type: string }
+    ValidationProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [errors]
+          properties:
+            errors:
+              type: object
+              additionalProperties: { type: array, items: { type: string }, minItems: 1 }

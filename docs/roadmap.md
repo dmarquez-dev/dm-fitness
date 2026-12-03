@@ -29,7 +29,7 @@ they are built.
 **Outcome:** every request has a signed-in owner, so every workout and program belongs to a user
 from its first row, and every pull request is checked before it merges.
 
-**Status:** Not started.
+**Status:** Done, in sessions `20261124-0131-ci-pull-requests` and `20261202-0008-dm-auth-sso`. Its feature 3 stays open in `.sir/backlog.md`, as the row that begins "In the first session that adds an endpoint raising a `DomainException`, add an integration test".
 
 1. CI on pull requests through GitHub Actions: build and test the API and lint, build and test the
    client on every pull request, so every later session is protected. It comes first because it
@@ -49,7 +49,7 @@ from its first row, and every pull request is checked before it merges.
 **Outcome:** on a phone, a signed-in user logs strength, bodyweight and cardio workouts, sees their
 history, and plans programs that a workout starts from, in a live deployment.
 
-**Status:** Not started.
+**Status:** In progress.
 
 1. Exercise catalog, seeded from free-exercise-db's data fields as recommended below.
 2. User-defined custom exercises, alongside the seeded catalog.

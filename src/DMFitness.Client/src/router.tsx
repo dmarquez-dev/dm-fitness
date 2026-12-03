@@ -6,6 +6,8 @@ import { queryClient } from './api/queryClient'
 import { RequireAuth } from './auth/RequireAuth'
 import { AppHeader } from './components/AppHeader'
 import { AccountPage } from './pages/AccountPage'
+import { ExerciseDetailPage } from './pages/ExerciseDetailPage'
+import { ExercisesPage, validateExercisesSearch } from './pages/ExercisesPage'
 import { HealthPage } from './pages/HealthPage'
 
 function RootLayout() {
@@ -21,6 +23,23 @@ function GuardedAccountPage() {
   return (
     <RequireAuth>
       <AccountPage />
+    </RequireAuth>
+  )
+}
+
+function GuardedExercisesPage() {
+  return (
+    <RequireAuth>
+      <ExercisesPage />
+    </RequireAuth>
+  )
+}
+
+function GuardedExerciseDetailPage() {
+  const { exerciseId } = exerciseDetailRoute.useParams()
+  return (
+    <RequireAuth>
+      <ExerciseDetailPage exerciseId={exerciseId} />
     </RequireAuth>
   )
 }
@@ -43,7 +62,22 @@ const accountRoute = createRoute({
   component: GuardedAccountPage,
 })
 
-const routeTree = rootRoute.addChildren([healthRoute, accountRoute])
+// The catalog's search, filters and page live in the URL (search, muscle, equipment, level, category,
+// page), so a filtered list can be linked to and is restored on Back.
+const exercisesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/exercises',
+  validateSearch: validateExercisesSearch,
+  component: GuardedExercisesPage,
+})
+
+const exerciseDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/exercises/$exerciseId',
+  component: GuardedExerciseDetailPage,
+})
+
+const routeTree = rootRoute.addChildren([healthRoute, accountRoute, exercisesRoute, exerciseDetailRoute])
 
 export const router = createRouter({
   routeTree,

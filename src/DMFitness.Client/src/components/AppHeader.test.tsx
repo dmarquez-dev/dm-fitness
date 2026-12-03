@@ -107,6 +107,25 @@ describe('AppHeader', () => {
     expect(navigateTo).not.toHaveBeenCalled()
   })
 
+  it('shows a Main navigation with an Exercises link to /exercises when the user is signed in', async () => {
+    mockAuthApi.me.mockResolvedValue(ada)
+
+    renderHeader()
+
+    const banner = await screen.findByRole('banner')
+    const nav = await within(banner).findByRole('navigation', { name: 'Main' })
+    expect(within(nav).getByRole('link', { name: 'Exercises' })).toHaveAttribute('href', '/exercises')
+  })
+
+  it('shows no Exercises link when the user is signed out', async () => {
+    mockAuthApi.me.mockResolvedValue(null)
+
+    renderHeader()
+
+    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Exercises' })).not.toBeInTheDocument()
+  })
+
   it('shows a sign-out alert and keeps the name and Sign out button when signing out fails', async () => {
     const user = userEvent.setup()
     mockAuthApi.me.mockResolvedValue(ada)

@@ -1,6 +1,7 @@
 using DMFitness.Application.Common.Interfaces;
 using DMFitness.Infrastructure.HealthChecks;
 using DMFitness.Infrastructure.Persistence;
+using DMFitness.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,7 +23,7 @@ public static class DependencyInjection
 	private static readonly TimeSpan DatabaseCheckTimeout = TimeSpan.FromSeconds(5);
 
 	/// <summary>
-	///		Registers the SQL Server database context, the health-check service with its database check, and the health-check runner.
+	///		Registers the SQL Server database context, the exercise read repository, the health-check service with its database check, and the health-check runner.
 	///		The connection string is read from "ConnectionStrings:FitnessDb" and validated here, so a missing value fails startup.
 	/// </summary>
 	/// <param name="services">
@@ -79,6 +80,8 @@ public static class DependencyInjection
 				}
 			}
 		});
+
+		services.AddScoped<IExerciseReadRepository, ExerciseReadRepository>();
 
 		services.AddSingleton<IHealthCheckRunner, HealthCheckRunner>();
 

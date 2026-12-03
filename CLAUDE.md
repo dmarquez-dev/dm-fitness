@@ -29,5 +29,8 @@ npm run test:e2e
 ```
 
 `npm run test:e2e` needs Playwright's Chromium (`npx playwright install chromium`) and port 5173,
-and stubs the API, so no backend has to run. SQL Server (`localhost\Dev`) is needed only for
-`/health/ready`. The README has the prerequisites, configuration notes and the manual check.
+and stubs the API, so no backend has to run. SQL Server (`localhost\Dev`, or the connection string
+in `DMFITNESS_TEST_SQLSERVER`) is needed by `dotnet test`, whose SQL Server integration tests fail
+rather than skip without it, and by the API and `/health/ready`. Migrate and seed the database with
+the `dotnet ef database update` command in the README. The README has the prerequisites,
+configuration notes and the manual check.

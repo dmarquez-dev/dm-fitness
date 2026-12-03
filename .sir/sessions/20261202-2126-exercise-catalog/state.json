@@ -1,0 +1,112 @@
+{
+  "session": "20261202-2126-exercise-catalog",
+  "updatedAt": "2026-12-03T17:46:27Z",
+  "worktree": "C:/Users/dmarq/Development/Repos/dm-fitness/.claude-worktrees/20261202-2126-exercise-catalog",
+  "branch": "feat/exercise-catalog",
+  "verification": [
+    { "command": "dotnet build src/DMFitness.sln", "runnable": true, "probe": "Build succeeded. 0 Warning(s) 0 Error(s), exit=0" },
+    { "command": "dotnet test src/DMFitness.sln", "runnable": true, "probe": "Passed! - Failed: 0, Passed: 32 (Unit); Passed! - Failed: 0, Passed: 48 (Integration), exit=0" },
+    { "command": "npm run build (src/DMFitness.Client)", "runnable": true, "probe": "re-probed at d967d5f: vite built in 220ms, exit=0" },
+    { "command": "npm run lint (src/DMFitness.Client)", "runnable": true, "probe": "re-probed at d967d5f: eslint . exit=0" },
+    { "command": "npm test (src/DMFitness.Client)", "runnable": true, "probe": "re-probed at d967d5f: Test Files 12 passed (12), Tests 73 passed (73), exit=0" },
+    { "command": "npm run test:e2e (src/DMFitness.Client)", "runnable": true, "probe": "re-probed at d967d5f: 29 passed (8.4s), exit=0" }
+  ],
+  "tasks": [
+    { "id": "T1", "status": "done", "startRef": "bdb9f9158c1b4ace9f1959258a248dfb5bb7dc02", "model": "opus", "revisionRounds": 0, "commit": "4e185094d03e68bd40ae6152017b5c564bc4a981" },
+    { "id": "T2", "status": "done", "startRef": "4e185094d03e68bd40ae6152017b5c564bc4a981", "model": "opus", "revisionRounds": 0, "commit": "1059d86b3a213541f20ddeeb2797851f690f5b2d" },
+    { "id": "T3", "status": "done", "startRef": "1059d86b3a213541f20ddeeb2797851f690f5b2d", "model": "opus", "revisionRounds": 0, "commit": "826e0659bf9f24206f475520b131af39d6f9cd61" },
+    { "id": "T4", "status": "done", "startRef": "826e0659bf9f24206f475520b131af39d6f9cd61", "model": "opus", "revisionRounds": 0, "commit": "1e5316fb4a1d7401ec9d9e69d59f66092fb0b473" },
+    { "id": "T5", "status": "done", "startRef": "bdb9f9158c1b4ace9f1959258a248dfb5bb7dc02", "model": "opus", "revisionRounds": 0, "commit": "039a553009f0cafd0b396205f2bd0759003ad197" },
+    { "id": "T6", "status": "done", "startRef": "039a553009f0cafd0b396205f2bd0759003ad197", "model": "opus", "revisionRounds": 0, "commit": "bdf0d5202418f14fb96751599f8f99fe16297e5c" },
+    { "id": "T7", "status": "done", "startRef": "bdf0d5202418f14fb96751599f8f99fe16297e5c", "model": "opus", "revisionRounds": 0, "commit": "31ebae320668929fc12402b76e76979684d5bff3" },
+    { "id": "T8", "status": "done", "startRef": "1e5316fb4a1d7401ec9d9e69d59f66092fb0b473", "model": "opus", "revisionRounds": 0, "commit": "d967d5f1af2c103adb7b442eeab59e6b4d052f7c" }
+  ],
+  "escalations": [
+    {
+      "id": "E1",
+      "question": "The request named the roadmap and backlog rather than one item: which item does this session take?",
+      "reason": "ambiguous",
+      "resolved": true,
+      "answer": "The exercise catalog (roadmap milestone 3 feature 1, .sir/backlog.md:7), over the auth hardening rows and the client cleanup rows. Raised and answered at Gate 1 in the discuss phase; carried here from discussion.md."
+    },
+    {
+      "id": "E2",
+      "question": "Gate 2 D1: how do the tests reach a real SQL Server for DoD7, locally and in CI?",
+      "reason": "expensive-to-reverse",
+      "resolved": true,
+      "answer": "A configured real server, no new package: localhost\\Dev locally, overridable by DMFITNESS_TEST_SQLSERVER, per-class databases, a SQL Server 2025 container in CI, fail not skip. Matches the draft; no artifact changed.",
+      "options": [
+        {
+          "summary": "A configured real server, no new package: localhost\\Dev locally (overridable by DMFITNESS_TEST_SQLSERVER), per-class DMFitness_Test_<guid> databases, a SQL Server 2025 container in CI, fail not skip",
+          "rationale": "Uses the SQL Server the README already requires, needs no Docker locally, adds no package, and gives each test class its own database",
+          "evidence": { "kind": "repo", "sources": ["src/DMFitness.Web/appsettings.Development.json", ".sir/sessions/20261202-2126-exercise-catalog/disciplines/backend.md", ".github/workflows/ci.yml"] }
+        },
+        {
+          "summary": "Testcontainers.MsSql",
+          "rationale": "The same code runs locally and in CI, but it needs Docker, which this machine lacks, and adds a package",
+          "evidence": { "kind": "judgment" }
+        },
+        {
+          "summary": "Fake IExerciseReadRepository in HTTP tests and drop DoD7",
+          "rationale": "No database anywhere, but the queries never meet SQL Server, so DoD7 would leave the spec",
+          "evidence": { "kind": "repo", "sources": [".sir/sessions/20261202-2126-exercise-catalog/spec.md"] }
+        }
+      ]
+    },
+    {
+      "id": "E3",
+      "question": "Gate 2 D2: does the muscle filter match primary muscles only, or primary or secondary?",
+      "reason": "ambiguous",
+      "resolved": true,
+      "answer": "Primary muscles only. Matches the draft; no artifact changed.",
+      "options": [
+        {
+          "summary": "Primary muscles only (quadriceps: 148)",
+          "rationale": "Returns the exercises that mainly train the muscle, which is what someone picking a muscle expects",
+          "evidence": { "kind": "judgment" }
+        },
+        {
+          "summary": "Primary or secondary muscles (quadriceps: 227)",
+          "rationale": "Also returns exercises that only assist with the muscle",
+          "evidence": { "kind": "judgment" }
+        }
+      ]
+    },
+    {
+      "id": "E4",
+      "taskId": "T1",
+      "question": "T1 criterion 18 requires `dotnet test src/DMFitness.sln` to exit 0, but 39 of 48 integration tests fail at T1 because AddApplication's scan registers the new handlers and the IExerciseReadRepository registration is T2's, which depends on T1. How is C18 settled?",
+      "reason": "expensive-to-reverse",
+      "resolved": true,
+      "answer": "Amend C18 (the recommended option): T1 requires the unit suite green with integration failures limited to the IExerciseReadRepository resolution error; T2's existing criterion keeps the whole-suite check. Applied as A1.",
+      "options": [
+        {
+          "summary": "Amend T1 C18: unit suite green, integration failures limited to the IExerciseReadRepository resolution error; T2's existing criterion already requires the whole suite green",
+          "rationale": "Records T1 honestly at its own scope with no change to contracts or code; T2's 'Preserved, newly tested' criterion already requires dotnet test to exit 0 with 0 failed, so nothing moves",
+          "evidence": { "kind": "repo", "sources": [".sir/sessions/20261202-2126-exercise-catalog/manifest.json", "src/DMFitness.Application/DependencyInjection.cs", ".sir/sessions/20261202-2126-exercise-catalog/contracts/application-exercises.cs"] }
+        },
+        {
+          "summary": "Keep C18's letter and judge it on the T1+T2 tree, recording it pending at T1's commit",
+          "rationale": "No frozen text changes, but T1 is committed with a criterion whose verdict is open until T2 lands",
+          "evidence": { "kind": "repo", "sources": [".sir/sessions/20261202-2126-exercise-catalog/contracts/application-exercises.cs", "src/DMFitness.Application/DependencyInjection.cs"] }
+        },
+        {
+          "summary": "Widen T1's ownership and amend the contract for a temporary throwing registration that T2 deletes",
+          "rationale": "Keeps every commit's suite green, at the cost of a frozen-contract edit and a stub",
+          "evidence": { "kind": "judgment" }
+        }
+      ]
+    }
+  ],
+  "amendments": [
+    {
+      "id": "A1",
+      "escalation": "E4",
+      "artifact": "manifest.json",
+      "before": "T1 C18: `dotnet test src/DMFitness.sln` exits 0, with the unit suite reporting at least 32 passed plus the tests this task adds and 0 failed.",
+      "after": "T1 C18: unit suite 0 failed and at least 32 plus T1's tests passed; every integration failure is the unresolved IExerciseReadRepository (T2's registration; T2's criterion keeps the whole suite green).",
+      "inFlight": ["T6"]
+    }
+  ],
+  "metrics": { "userInteractions": 4, "escalationsRaised": 4, "reviewRounds": 0 }
+}

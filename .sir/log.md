@@ -4,3 +4,4 @@
 2026-12-02  20261202-0008-dm-auth-sso  dm-auth-sso  standard  userInteractions=4 escalationsRaised=3 reviewRounds=0  sir=1.0.62  closed 2 backlog rows (Add sign-in through DM Auth SSO; Align client.ts credentials), appended 6, dropped S3 (http authority check)
 2026-12-02  tend  lessons  tend  active=10->6 merged=0 updated=1 retired=4 retagged=0 anchored=0 purged=0 head=1802524  sir=1.0.62
 2026-12-02  tend  backlog  tend  rows=23->23 deleted=0 merged=0 rewritten=0 updated=1 routed=0 trimmed=0 head=1802524  sir=1.0.62
+2026-12-03  20261202-2126-exercise-catalog  exercise-catalog  standard  userInteractions=4 escalationsRaised=4 reviewRounds=0  sir=1.0.62  trimmed 1 backlog row (Seed the exercise catalog, to its open images-provenance clause), appended 2 (served OpenAPI integer paging; non-ASCII name search), dropped T4 report-numbering finding
