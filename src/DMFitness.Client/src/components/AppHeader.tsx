@@ -1,4 +1,4 @@
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 
 import type { CurrentUser } from '../types/auth'
@@ -31,6 +31,16 @@ export function AppHeader() {
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
         <p className="text-base font-semibold">DM Fitness</p>
+        {status === 'signedIn' ? (
+          <nav aria-label="Main">
+            <Link
+              to="/exercises"
+              className="text-sm font-medium text-blue-800 underline hover:text-blue-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            >
+              Exercises
+            </Link>
+          </nav>
+        ) : null}
         {status === 'signedIn' && user ? (
           <div className="flex min-w-0 items-center gap-3">
             <p className="min-w-0 text-sm wrap-anywhere">{displayName(user)}</p>
