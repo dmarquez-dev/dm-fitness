@@ -1,0 +1,49 @@
+{
+  "id": "20261202-2126-exercise-catalog",
+  "name": "exercise-catalog",
+  "scope": "standard",
+  "status": "WRAPPED",
+  "integration": "pr",
+  "branchType": "feat",
+  "brief": "Roadmap milestone 3 feature 1: an exercise catalog. Adds an Exercise entity in DMFitness.Domain, mapped in FitnessDbContext with the repository's first EF Core migration, seeded idempotently through UseSeeding/UseAsyncSeeding from a vendored copy of free-exercise-db's exercises.json (876 records, commit f00c92c, Unlicense, images removed, with a notice). An authenticated read API serves a paged list (ordered by name, literal case-insensitive name search, muscle, equipment, level and category filters) and a detail by id, through the existing CQRS dispatcher. SQL Server integration tests prove seeding and the API locally and in CI. The React client gains a mobile-first, WCAG 2.2 AA catalog and detail screen behind RequireAuth, linked from the header, with Vitest and Playwright coverage. The roadmap marks milestone 2 done and milestone 3 in progress, and README and CLAUDE.md document migrating, seeding and the tests' SQL Server need.",
+  "started": "2026-12-02T21:26:24Z",
+  "ended": "2026-12-03T17:46:27Z",
+  "parent": null,
+  "children": [],
+  "runs": [
+    {
+      "phase": "discuss",
+      "cc": "4a95518f-4ab6-47a5-9e49-adb9bdeb67eb",
+      "sir": "1.0.62",
+      "started": "2026-12-02T21:26:24Z",
+      "ended": "2026-12-02T21:30:26Z",
+      "outcome": "complete"
+    },
+    {
+      "phase": "spec",
+      "cc": "b3351548-19a6-40b7-8263-38d88edd2836",
+      "sir": "1.0.62",
+      "started": "2026-12-02T23:04:04Z",
+      "ended": "2026-12-03T00:01:24Z",
+      "outcome": "complete"
+    },
+    {
+      "phase": "implement",
+      "cc": "b85bffef-524e-4f75-8a57-51fedea547ca",
+      "sir": "1.0.62",
+      "started": "2026-12-03T00:03:11Z",
+      "ended": "2026-12-03T01:34:31Z",
+      "outcome": "complete"
+    },
+    {
+      "phase": "review",
+      "cc": "c3fab2de-42ba-4300-be3a-531ad21eadc9",
+      "sir": "1.0.62",
+      "started": "2026-12-03T01:41:50Z",
+      "ended": "2026-12-03T17:46:27Z",
+      "outcome": "complete"
+    }
+  ],
+  "metrics": { "userInteractions": 4, "escalationsRaised": 4, "reviewRounds": 0 },
+  "pushed": true
+}
