@@ -66,6 +66,41 @@ public static class WebApplicationFactoryExtensions
 							stub)));
 
 	/// <summary>
+	///		Derives a host that runs in <paramref name="environmentName"/>.
+	/// </summary>
+	/// <param name="factory">
+	///		The factory to derive from.
+	/// </param>
+	/// <param name="environmentName">
+	///		The environment the host runs in.
+	/// </param>
+	/// <returns>
+	///		The derived factory, which the caller disposes.
+	/// </returns>
+	public static WebApplicationFactory<Program> InEnvironment(
+		this WebApplicationFactory<Program> factory,
+		string environmentName) =>
+			factory.WithWebHostBuilder(builder =>
+				builder.UseEnvironment(environmentName));
+
+	/// <summary>
+	///		Creates a client that neither keeps cookies nor follows redirects, so a test sends exactly the cookies it chooses.
+	/// </summary>
+	/// <param name="factory">
+	///		The host to call.
+	/// </param>
+	/// <returns>
+	///		The client, which the caller disposes.
+	/// </returns>
+	public static HttpClient CreateCookielessClient(this WebApplicationFactory<Program> factory) =>
+		factory.CreateClient(
+			new WebApplicationFactoryClientOptions
+			{
+				AllowAutoRedirect = false,
+				HandleCookies = false
+			});
+
+	/// <summary>
 	///		Creates a client that behaves like a browser for the sign-in flow: it keeps cookies and does not follow redirects.
 	/// </summary>
 	/// <param name="factory">
