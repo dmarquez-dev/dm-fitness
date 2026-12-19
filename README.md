@@ -7,7 +7,7 @@ a read-only exercise catalog seeded from free-exercise-db.
 
 DM Fitness will be a phone-first app for logging workouts and planning training programs. The
 [vision](docs/vision.md) says what it is for, and the [roadmap](docs/roadmap.md) sets out the
-milestones that get it there.
+milestones that get it there. The [deployment runbook](docs/deployment.md) covers production.
 
 ## Prerequisites
 
@@ -19,9 +19,10 @@ milestones that get it there.
 - **SQL Server**, as the local named instance `localhost\Dev`. The API's database lives there (see
   Database), and `dotnet test` needs it for the SQL Server integration tests (see API). Building
   and `/health` run without it.
-- **The `dotnet-ef` 10 global tool**, to migrate and seed the database. Install it once with
-  `dotnet tool install --global dotnet-ef --version "10.*"`, or move an older one to 10 with
-  `dotnet tool update --global dotnet-ef --version "10.*"`.
+- **The `dotnet-ef` tool**, to migrate and seed the database. `.config/dotnet-tools.json` pins its
+  version, so install it with `dotnet tool restore` from the repository root, and again whenever
+  that version changes. Until you do, `dotnet ef` fails in this repository, even if you have a
+  global `dotnet-ef`.
 - **Playwright's Chromium**, for `npm run test:e2e`. Install it once with
   `npx playwright install chromium` in `src/DMFitness.Client`. The end-to-end run starts the
   client's dev server on port 5173, so that port must be free (or already serving this client's
@@ -59,9 +60,10 @@ non-zero on a machine without SQL Server.
 The API reads its connection string from `ConnectionStrings:FitnessDb`, which
 `appsettings.Development.json` sets to the `DMFitness` database on `localhost\Dev`. The API does
 not migrate or seed at startup. Migrate the database and seed the exercise catalog from the
-repository root, with the `dotnet-ef` 10 global tool (see Prerequisites):
+repository root:
 
 ```sh
+dotnet tool restore
 dotnet ef database update --project src/DMFitness.Infrastructure --startup-project src/DMFitness.Infrastructure --connection "Server=localhost\Dev;Database=DMFitness;Trusted_Connection=True;TrustServerCertificate=True"
 ```
 
@@ -70,6 +72,13 @@ It creates the database if it does not exist, applies the migrations, and then s
 Unlicense), vendored in `src/DMFitness.Infrastructure/Persistence/Seed/` with a `NOTICE.md`
 recording the source commit. Seeding inserts only the exercises not already in the table and
 never updates or deletes a row, so running the command again applies nothing and inserts nothing.
+
+**If you already have a local database, run both commands again after you pull a new migration.** The
+migration `AddDataProtectionKeys` is needed before sign-in works: the keys that protect the session
+cookie are stored in the database, and without their table sign-in fails.
+
+In production, each API deploy applies the migrations and the seed. See the
+[deployment runbook](docs/deployment.md).
 
 ## Client
 
@@ -96,24 +105,49 @@ npm run test:e2e
 The client reads the API's address from `VITE_API_BASE_URL`, which `.env.development` sets to
 `http://localhost:5080`.
 
-## CI
+## CI/CD
 
-`.github/workflows/ci.yml` runs on every pull request into `main`, and can be started by hand
-from the Actions tab. It has two jobs, and any failing command fails the check.
+`.github/workflows/ci-cd.yml`, named `CI/CD`, runs on every pull request into `main` and on every
+push to `main`, and can be started by hand from the Actions tab.
 
-- **api** starts a SQL Server 2025 container (`mcr.microsoft.com/mssql/server:2025-latest`) for
-  the tests, with an `sa` password generated during the run and masked in the log, and waits until
-  it answers a query. It then runs `dotnet build src/DMFitness.sln` and
+Two jobs run every time. A pull request needs both to pass:
+
+- **API checks** starts a SQL Server 2025 container (`mcr.microsoft.com/mssql/server:2025-latest`)
+  for the tests, with an `sa` password generated during the run and masked in the log, and waits
+  until it answers a query. It then runs `dotnet build src/DMFitness.sln` and
   `dotnet test src/DMFitness.sln`, in Release, with `DMFITNESS_TEST_SQLSERVER` pointing at that
   container.
-- **client** runs `npm ci`, `npm run lint`, `npm run build` and `npm test` in
+- **Client checks** runs `npm ci`, `npm run lint`, `npm run build` and `npm test` in
   `src/DMFitness.Client`, on Node 26. It does not run `npm run test:e2e`.
+
+The other five jobs run only on `main`:
+
+- **Compute the version** works out the build's version from `DmFitnessMajorMinorVersion` in
+  `Directory.Build.props`, the number of commits on `main` and the commit's sha.
+- **Package the API** publishes the API with that version and builds the migration bundle, which
+  applies the migrations and the seed. It tests the bundle on an empty database.
+- **Deploy the API to vm-shared** runs the bundle on the production server and replaces the API's
+  files.
+- **Package the SPA** builds the client for the production API address in
+  `infra/dmfitness.bicepparam`.
+- **Deploy the SPA to vm-shared** copies the client's files to its site.
+
+Both package jobs wait for the two checks and the version, so nothing deploys when a check fails. The
+API and the client deploy separately. The deploy jobs need the GitHub and Azure setup in the
+[deployment runbook](docs/deployment.md), and fail without changing the server until it is done.
 
 ## Configuration
 
+This section is about a developer machine. For production, where each setting comes from and how to
+change it are in the [deployment runbook](docs/deployment.md).
+
 - **Key Vault.** `KeyVault:Required` is `true` in `appsettings.json` and `false` in
-  `appsettings.Development.json`. Any environment other than Development therefore needs
-  `KeyVault:Uri`; without it the API stops at startup.
+  `appsettings.Development.json`. Any environment other than Development therefore needs both of
+  these, and without either one the API stops at startup:
+  - `KeyVault:Uri` is the address of the vault the API reads its secrets from.
+  - `KeyVault:DataProtectionKeyId` is the `https` address of the Key Vault key that encrypts the
+    stored Data Protection keys, which protect the session cookie. In Development it can stay unset:
+    the keys are then stored in the database unencrypted.
 - **Telemetry** is off unless an Application Insights connection string is set, through
   `APPLICATIONINSIGHTS_CONNECTION_STRING` or `AzureMonitor:ConnectionString`.
 - **Authentication** is sign-in through DM Auth SSO, and it needs three keys:
@@ -161,8 +195,8 @@ The API starts only with the three DM Auth keys set (see Configuration).
    `:5080` while it is served from `:5173` is also the CORS check.
 4. Stop the API and reload the page. It shows the error state instead.
 
-Sign-in, which needs a local DM Auth running on `https://localhost:7259` and the client id and
-secret set as above:
+Sign-in, which needs a local DM Auth running on `https://localhost:7259`, the client id and secret
+set as above, and SQL Server with the database migrated (see Database):
 
 1. Run the API and the client as above.
 2. Open `http://localhost:5173` while signed out. The header shows **Sign in**.
@@ -173,8 +207,8 @@ secret set as above:
 
 The exercise catalog, which needs SQL Server and sign-in as above:
 
-1. Migrate and seed the database with the command under Database. On a new database it applies
-   `AddExerciseCatalog`; on one already migrated it applies nothing.
+1. Migrate and seed the database with the commands under Database. On a new database they apply
+   `AddExerciseCatalog` and `AddDataProtectionKeys`; on one already migrated they apply nothing.
 2. Run the API and the client as above.
 3. In the browser's developer tools, switch to a phone-width viewport (for example 390 pixels
    wide), open `http://localhost:5173` and sign in.
@@ -189,7 +223,7 @@ The exercise catalog, which needs SQL Server and sign-in as above:
 
 Readiness, which needs SQL Server:
 
-1. Migrate the database with the command under Database, if you have not already.
+1. Migrate the database with the commands under Database, if you have not already.
 2. Run the API: `dotnet run --project src/DMFitness.Web`.
 3. Open `http://localhost:5080/health/ready`. It shows `status` `Healthy` with a `database` entry
    `Healthy`.
