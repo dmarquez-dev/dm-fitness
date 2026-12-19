@@ -64,7 +64,7 @@ Commands on the VM, `deploy-dmfitness-api` and `deploy-dmfitness-spa`.
 On your machine:
 
 - **PowerShell 7.** Check with `$PSVersionTable.PSVersion`.
-- **Azure CLI** 2.53.0 or later, with Bicep. Sign in and select the subscription that holds
+- **Azure CLI** 2.72.0 or later, with Bicep. Sign in and select the subscription that holds
   `vm-shared`:
 
   ```powershell
@@ -219,9 +219,20 @@ A second run is safe.
 | `[FAIL] parameters: ...` | A value in `infra/dmfitness.bicepparam` is not valid. Correct it in a pull request. |
 | Any other step | Read the full log on the VM: `C:\ProgramData\DMBootstrap\bootstrap-dmfitness.log`. |
 
-**Check that `start` is later than the moment you began the deployment.** If it is not, you are reading
-an earlier run. To make the script run again, delete the Run Command, which changes nothing on the VM
-itself, and repeat 4.2:
+**Read files under `C:\ProgramData\DMBootstrap` only in PowerShell on the VM, with `Get-Content`.** Do
+not open the folder in Explorer. If you choose **Continue** when it says that you do not have
+permission, your account gets permanent access to the folder. DM Auth's next shared deployment then
+fails, because the folder is no longer restricted.
+
+**Check that `start` is later than the moment you began the deployment.** `start` is in UTC. To see it
+in your own time, run this on your machine:
+
+```powershell
+([DateTimeOffset]'<start>').LocalDateTime
+```
+
+If it is not later, you are reading an earlier run. To make the script run again, delete the Run
+Command, which changes nothing on the VM itself, and repeat 4.2:
 
 ```powershell
 az vm run-command delete --resource-group rg-shared --vm-name vm-shared --name bootstrap-dmfitness --yes
@@ -265,7 +276,8 @@ The permission can take up to 10 minutes to work.
 
 Then run this block. It asks for each value in turn: copy it from the dialog of step 5 and paste it. The
 value is not shown, and never reaches a command line or the shell history. It passes through a
-temporary file, which the block always deletes.
+temporary file, which the block deletes, even when a command fails. Do not close the window while the
+block runs: the file could stay behind.
 
 ```powershell
 & {
@@ -277,7 +289,7 @@ temporary file, which the block always deletes.
             throw "Nothing was entered for $secretName, so it was not stored."
         }
 
-        $valueFile = Join-Path ([System.IO.Path]::GetTempPath()) ([System.IO.Path]::GetRandomFileName())
+        $valueFile = Join-Path ([System.IO.Path]::GetTempPath()) "dmfitness-secret-$([System.IO.Path]::GetRandomFileName())"
         try {
             [System.IO.File]::WriteAllText($valueFile, $value)
             $value = $null
@@ -295,8 +307,18 @@ temporary file, which the block always deletes.
 }
 ```
 
-If it stops with `Forbidden`, wait a few minutes and run it again. Check the names, without reading any
-value:
+**If the window closed or PowerShell was stopped while the block ran**, the file can still be in your
+temporary folder, with the value in plain text. Open PowerShell 7 and delete it. This removes only files
+that the block made:
+
+```powershell
+Get-ChildItem -LiteralPath ([System.IO.Path]::GetTempPath()) -Filter 'dmfitness-secret-*' -File | Remove-Item -Force
+```
+
+Then run the block again.
+
+If the block stops with `Forbidden`, wait a few minutes and run it again. Check the names, without
+reading any value:
 
 ```powershell
 az keyvault secret list --vault-name kv-dmfitness --query "[].name" --output tsv
@@ -687,7 +709,7 @@ The version is `<major.minor>.<commit count>+<short sha>`. `<major.minor>` is
    | `Test the migration bundle` (`Package the API`) | The migrations or the seed do not work on an empty database. Fix them in a pull request. Nothing was deployed. |
    | `Download the package` | The package is kept for one day. Start a new run (step 10) rather than re-running only the failed jobs. |
    | `Sign in to Azure` | The environment or its secrets: steps 9.1 and 9.2. |
-   | `Upload the package ...` or `Run the deploy script on vm-shared` | A role is missing, or is less than 10 minutes old. Wait and run again, or run step 4.2. |
+   | `Upload the package and the migration bundle to staging storage` (API), `Upload the package to staging storage` (client) or `Run the deploy script on vm-shared` | A role is missing, or is less than 10 minutes old. Wait and run again, or run step 4.2. |
    | `Check the deploy script's outcome` | The script failed on the VM. Read its `[FAIL]` line. |
 
    **If `Run the deploy script on vm-shared` failed, do not trust the output printed by the step after
@@ -700,7 +722,8 @@ The version is `<major.minor>.<commit count>+<short sha>`. `<major.minor>` is
    az vm run-command show --resource-group rg-shared --vm-name vm-shared --name deploy-dmfitness-api --instance-view --query "instanceView.{state:executionState, exitCode:exitCode, start:startTime, output:output, error:error}"
    ```
 
-   `start` tells you which deploy you are looking at.
+   `start` tells you which deploy you are looking at. It is in UTC: step 4.3 has the command that shows
+   it in your own time.
 
 4. Find the `[FAIL] <step>: <reason>` line:
 
@@ -718,7 +741,8 @@ The version is `<major.minor>.<commit count>+<short sha>`. `<major.minor>` is
    previous release is still running.
 
 The files of the last deploy stay on the VM, in `C:\ProgramData\DMBootstrap\deploy-dmfitness\api` and
-`...\spa`, until the next one. `robocopy.log` there is the log of the copy. Do not touch
+`...\spa`, until the next one. `robocopy.log` there is the log of the copy. Read it in
+PowerShell, never through Explorer, for the reason in step 4.3. Do not touch
 `C:\ProgramData\DMBootstrap\deploy`, which is DM Auth's.
 
 ### 12.3 A failed migration
@@ -736,7 +760,7 @@ fails:
 What to do:
 
 1. See how far it got with the second query of step 11.5.
-2. Read the full output on the VM:
+2. Read the full output on the VM, in PowerShell and never through Explorer (step 4.3 says why):
 
    ```powershell
    Get-Content C:\ProgramData\DMBootstrap\deploy-dmfitness\api\bundle-stdout.log
@@ -833,8 +857,9 @@ Then restart the pool, on the VM:
 & "$env:windir\System32\inetsrv\appcmd.exe" recycle apppool /apppool.name:DMFitnessApi
 ```
 
-Repeat the sign-in check of step 11.4. When it works, delete the old client in DM Auth. Users then have
-to sign in again.
+Repeat the sign-in check of step 11.4. When it works, delete the old client. In DM Auth, open it and go
+to **Danger zone**. Select **Deactivate client**, then **Delete permanently**, and confirm with
+**Delete**. DM Auth deletes only an inactive client. Users then have to sign in again.
 
 **Never delete the key `dataprotection` or purge the vault.** The vault has soft delete, so something
 deleted can be recovered for 90 days. It has no purge protection, so a purge is final. Without that key,
