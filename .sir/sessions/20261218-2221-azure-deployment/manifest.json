@@ -1,0 +1,206 @@
+{
+  "session": "20261218-2221-azure-deployment",
+  "createdAt": "2026-12-18T23:25:17Z",
+  "track": "standard",
+  "baseBranch": "main",
+  "contracts": [
+    "contracts/azure-resources.md",
+    "contracts/scripts.md",
+    "contracts/pipeline.md",
+    "contracts/version-api.openapi.yaml"
+  ],
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Harden the API for production: Data Protection keys, Secure cookies, HSTS and the version endpoint",
+      "agent": "sir-backend-engineer",
+      "domain": "backend",
+      "owns": [
+        "src/DMFitness.Application/DMFitness.Application.csproj",
+        "src/DMFitness.Infrastructure/**",
+        "src/DMFitness.Web/**",
+        "tests/DMFitness.Tests.Integration/**",
+        "tests/DMFitness.Tests.Unit/**",
+        "Directory.Build.props",
+        ".config/dotnet-tools.json"
+      ],
+      "dependsOn": [],
+      "acceptance": [
+        "`dotnet build src/DMFitness.sln` exits 0 and prints no warning, NU1903 included.",
+        "Preserved: `dotnet test src/DMFitness.sln` exits 0, and no test that exists at the base commit was deleted, skipped or had an assertion weakened. Changes to the shared test factories are expected. The orchestrator supplies the diff of `tests/` for this check.",
+        "Exactly one migration is added. It creates the table `DataProtectionKeys` with a primary key named `PK_DataProtectionKeys`, its Down drops that table, and it touches no other table (database discipline: keys are named explicitly; every migration is reversible). The existing `20261203003725_AddExerciseCatalog` files are unchanged; the orchestrator supplies that diff.",
+        "`dotnet ef migrations has-pending-model-changes --project src/DMFitness.Infrastructure --startup-project src/DMFitness.Infrastructure` exits 0 and reports no changes since the last migration.",
+        "Keys are stored in the database: a SQL Server integration test signs in on a host whose key storage is the production registration, then finds at least one row in `DataProtectionKeys`. The test is shown to fail when the registration that persists keys to the database is removed.",
+        "A session cookie issued by one API host is accepted by a second, separately built host on the same database: an integration test gets 200 from `GET /api/auth/me` on the second host with the first host's cookie. The same cookie gets 401 from a host on a different database, which is the control that rules out keys shared through the machine's file system.",
+        "The Data Protection application name is fixed to `DMFitness` and does not depend on the content root. A test checks it and is shown to fail when the call that sets the name is removed.",
+        "With `KeyVault:DataProtectionKeyId` set to an absolute https URI, keys are protected by Azure Key Vault: a test that makes no network call finds the Key Vault encryptor (`AzureKeyVaultXmlEncryptor`) configured in `KeyManagementOptions`, and is shown to fail when the protection call is removed.",
+        "With `KeyVault:Required` true and `KeyVault:DataProtectionKeyId` missing or blank, startup configuration throws `InvalidOperationException` whose message names `KeyVault:DataProtectionKeyId`. A test covers it and is shown to fail when that check is removed.",
+        "Program.cs really uses that configuration: an integration test starts a Production host with `KeyVault:DataProtectionKeyId` set to a value that is not an https URI, and startup throws `InvalidOperationException` naming the key. The test is shown to fail when the call is removed from Program.cs.",
+        "The credential is chosen in one place, used both for reading the vault and for protecting keys: the system-assigned `ManagedIdentityCredential` outside Development and `DefaultAzureCredential` in Development (ADR-008: the credential is chosen per environment, and production uses `ManagedIdentityCredential`).",
+        "`appsettings.json` holds `KeyVault:DataProtectionKeyId` as `null` (ADR-008: settings supplied at deployment are null placeholders in `appsettings.json`).",
+        "Hosts in the tests that point at the unreachable database keep their keys in memory, by a replacement made in the test project only. No file under `src/` gains a switch, setting or branch that exists for tests.",
+        "In a Production host, the correlation and nonce cookies set by `GET /api/auth/login` carry `secure` on a plain http request. An integration test covers it and is shown to fail with `CookieSecurePolicy.SameAsRequest` restored.",
+        "In a Production host, the session cookie is always Secure, whatever the request's scheme. An integration test covers it in a way that fails with `CookieSecurePolicy.SameAsRequest` restored, which a sign-in over https alone does not.",
+        "Preserved, newly tested: in Development over http, the correlation and nonce cookies carry no `secure`, and the existing test `Callback_OverHttp_SetsHttpOnlyLaxSessionCookieWithoutSecure` passes unmodified for the session cookie.",
+        "In a Production host, an https response for a host name other than localhost carries `Strict-Transport-Security: max-age=63072000; includeSubDomains`. An integration test covers it and is shown to fail when the middleware call is removed. (ASP.NET Core leaves localhost out by default, so a test on localhost proves nothing.)",
+        "Preserved, newly tested: in Development, an https response for that same host name carries no `Strict-Transport-Security`.",
+        "`GET /api/version` without a session answers 200 with a JSON object whose only property is `version`, equal to the informational version of the DMFitness.Web assembly, as `contracts/version-api.openapi.yaml` declares. An integration test covers it and is shown to fail when the endpoint is not marked anonymous.",
+        "`Directory.Build.props` declares `DmFitnessMajorMinorVersion` as `0.1`, and a build given no version reports exactly `0.1.0-dev`, with no source revision appended.",
+        "`dotnet publish src/DMFitness.Web/DMFitness.Web.csproj -c Release -p:InformationalVersion=0.1.57+62cb5a5`, with its output in scratch, produces a `DMFitness.Web.dll` whose ProductVersion is exactly `0.1.57+62cb5a5`.",
+        "`.config/dotnet-tools.json` pins `dotnet-ef` at the version of `Microsoft.EntityFrameworkCore.Design` that the Infrastructure project references, and `dotnet tool restore` exits 0 from the repository root.",
+        "`dotnet list src/DMFitness.sln package --vulnerable --include-transitive` reports no vulnerable package in any project of the solution. Raising the Microsoft packages to 10.0.16 does not achieve this by itself: `Microsoft.IdentityModel.Tokens` 8.19.2 still brings in `Microsoft.Bcl.Cryptography` 10.0.2, so that package is referenced directly at 10.0.16 or later within version 10.",
+        "Every package reference that is at 10.0.15 at the base commit, in the solution's project files under `src/` and `tests/`, is at 10.0.16."
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "Define the Azure resources in Bicep, and bootstrap DM Fitness on the shared VM",
+      "agent": "sir-backend-engineer",
+      "domain": "backend",
+      "owns": [
+        "infra/dmfitness.bicep",
+        "infra/dmfitness.bicepparam",
+        "infra/modules/**",
+        "infra/scripts/bootstrap-dmfitness.ps1",
+        "infra/iis/dmfitness-spa.web.config"
+      ],
+      "dependsOn": [],
+      "acceptance": [
+        "`az bicep build --file infra/dmfitness.bicep`, with its output in scratch, exits 0 and prints no warning or error from the template. The CLI's own notice that a newer Bicep release exists does not count.",
+        "`az bicep build-params --file infra/dmfitness.bicepparam`, with its output in scratch, exits 0 and prints no warning or error from the file, on the same terms.",
+        "The template declares every resource in the Template table of `contracts/azure-resources.md` under the names given there, and has the seven outputs listed there.",
+        "The federated credential's subject is `repo:dmarquez-dev/dm-fitness:environment:production`.",
+        "The storage account sets `allowSharedKeyAccess` to false, `allowBlobPublicAccess` to false and a minimum TLS version of 1.2, and its container's `publicAccess` is `None`.",
+        "`vm-shared`, `log-shared` and `rg-shared` appear only as `existing` resources or as scopes: no module declares a virtual machine, a workspace or the shared resource group.",
+        "The role assignments are exactly the five of the Grants table in `contracts/azure-resources.md`, each at the scope given there.",
+        "The custom role has its own name and its own definition id, so neither this template nor DM Auth's changes the other's role, and it grants no delete action.",
+        "The template creates the secrets `ConnectionStrings--FitnessDb` and `AzureMonitor--ConnectionString` and no other, and the connection string uses Windows authentication.",
+        "The Run Command `bootstrap-dmfitness` passes every parameter of the bootstrap script, and sets `treatFailureAsDeploymentFailure` to true.",
+        "`bootstrap-dmfitness.ps1` parses without errors under Windows PowerShell 5.1 (`powershell.exe`, `[System.Management.Automation.Language.Parser]::ParseFile`) and holds only ASCII bytes.",
+        "On a machine where `C:\\ProgramData\\DMBootstrap` does not exist, the script run with valid parameters prints one `[FAIL] log: ...` line, exits 1, and has not created that folder.",
+        "The script creates or corrects the pools and sites `DMFitnessApi` and `DMFitnessSpa` with an http port-80 binding for their host names, and never adds, changes or removes an https binding.",
+        "The script sets on pool `DMFitnessApi` exactly the five variables of `contracts/azure-resources.md`, with the values given there, and removes any other variable from that pool.",
+        "Both sites redirect http to https permanently, except for paths under `/.well-known/acme-challenge/`. The API's rule is stored outside the API's site folder, because an API deploy replaces that folder's `web.config`.",
+        "The script creates the database `DMFitness` and the login and user `IIS APPPOOL\\DMFitnessApi` only when they are absent, and leaves that user in `db_datareader` and `db_datawriter` and in no other role.",
+        "Every statement and IIS call that creates, changes or removes something names a DM Fitness pool, site, folder, database, login or rule. None can reach one that belongs to DM Auth or to the host.",
+        "`infra/iis/dmfitness-spa.web.config` is well-formed XML and sends the five headers of the SPA response headers table in `contracts/azure-resources.md`, with exactly those values.",
+        "`infra/iis/dmfitness-spa.web.config` rewrites to `/index.html` a request that matches no file, except under `/assets/`, where a missing file stays a 404.",
+        "No file in `infra/` written by this task holds a subscription id, a tenant id, a password or a public IP address."
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "Write the VM deploy script and the migration bundle check",
+      "agent": "sir-database-engineer",
+      "domain": "database",
+      "owns": [
+        "infra/scripts/deploy-dmfitness.ps1",
+        ".github/scripts/test-migration-bundle.ps1"
+      ],
+      "dependsOn": [
+        "T1"
+      ],
+      "acceptance": [
+        "Both scripts parse without errors under Windows PowerShell 5.1 (`powershell.exe`, `[System.Management.Automation.Language.Parser]::ParseFile`) and hold only ASCII bytes.",
+        "`deploy-dmfitness.ps1` refuses invalid parameters: in each of these five runs it prints one `[FAIL] parameters: ...` line and exits 1: Target `api` in lower case; Target `Api` without BundleUrl; Target `Spa` with a BundleUrl; a PackageUrl with a query string; a PackageSha256 of 63 characters. The report gives the output of each run.",
+        "The line for the PackageUrl with a query string does not repeat the query string.",
+        "With valid parameters, on a machine where `C:\\ProgramData\\DMBootstrap` does not exist, `deploy-dmfitness.ps1` prints `[FAIL] startup: ...`, exits 1, and has not created that folder.",
+        "The script downloads with a token of the VM's managed identity, and compares the SHA-256 of the package, and of the bundle for `Api`, before it extracts or runs anything.",
+        "For `Api`, the code stops the pool, then runs the bundle, then mirrors the package into the site folder, then starts the pool. Nothing writes to the site folder before the bundle has succeeded.",
+        "Every failure after the pool stop was requested goes through code that tries to start the pool before the script exits 1.",
+        "`Invoke-MigrationBundle`, extracted from the script and run on its own under Windows PowerShell 5.1, with a bundle built by the command in `contracts/pipeline.md` and an empty database named `DMFitness_Test_...`, returns normally and leaves 876 rows in `Exercises`. The database is dropped afterwards.",
+        "`Invoke-MigrationBundle`, run the same way against a server that refuses connections, throws one message that carries the exit code and the bundle's `error:` text, and no stack trace lines.",
+        "`Invoke-MigrationBundle`, run the same way with a budget shorter than the bundle needs, throws a message that names the budget, and no process of the bundle is left running.",
+        "The bundle extracts its native files into a folder under `WorkingDirectory`, not into the account's temporary folder: after a run, that folder holds `Microsoft.Data.SqlClient.SNI.dll`.",
+        "The script's staging folders are the ones in `contracts/azure-resources.md`. It never reads or writes `C:\\ProgramData\\DMBootstrap\\deploy`, which DM Auth's deploy script deletes and recreates.",
+        "For `Spa`, no copy can overwrite or delete a `web.config` at any depth, nothing in the site folder is deleted, and `index.html` is copied after every other file.",
+        "Everything the script prints is an `[OK]` or `[FAIL]` line, so every step's result fits in the last 4 KB of output that a Run Command keeps.",
+        "`test-migration-bundle.ps1`, run under Windows PowerShell 5.1 against the local SQL Server with a bundle built by the command in `contracts/pipeline.md`, exits 0.",
+        "`test-migration-bundle.ps1` exits 1 for a bundle that migrates without seeding. Build that bundle from a copy of the sources in scratch with the seeding removed, not by editing a file this task does not own.",
+        "After each of those two runs of `test-migration-bundle.ps1`, no database whose name starts with `DMFitness_Test_` is left on the server."
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "Turn CI into CI/CD, with the helper scripts and the ruleset for main",
+      "agent": "sir-backend-engineer",
+      "domain": "backend",
+      "owns": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/ci-cd.yml",
+        ".github/scripts/compute-version.mjs",
+        ".github/scripts/api-origin.mjs",
+        ".github/rulesets/main.json",
+        ".github/dependabot.yml"
+      ],
+      "dependsOn": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "acceptance": [
+        "`.github/workflows/ci.yml` is gone, and `.github/workflows/ci-cd.yml` parses as YAML with the triggers, job ids, job names, runners, conditions and needs of the Workflow section of `contracts/pipeline.md`. The Azure CLI's bundled Python has PyYAML, which can parse it where no other YAML parser is installed.",
+        "Preserved: the jobs `api` and `client` run the same checks as the base commit's `ci.yml`: the SQL Server container with a generated and masked password, the Release build and test of `src/DMFitness.sln`, and the client's `npm ci`, lint, build and test. The orchestrator supplies the base copy of `ci.yml`.",
+        "On a pull request only `API checks` and `Client checks` run, and neither they nor any other job outside `deploy-api` and `deploy-spa` reads `secrets.*` or `vars.*`, or has `id-token: write`.",
+        "Neither package job can start unless both `api` and `client` succeeded, and neither deploy job can start unless its package job succeeded.",
+        "A newer push to `main` cancels no job that is already running: no workflow-level or job-level concurrency setting with `cancel-in-progress` true applies to a run on `main`. A deploy job still waiting in its concurrency group may be replaced by a newer one, which is GitHub's default. A newer push to a pull request still cancels that pull request's older run.",
+        "The job `version` counts first-parent commits on a full-history checkout (`fetch-depth: 0`). On the default shallow checkout the count, and so the PATCH number, would be 1 for every build.",
+        "The API and the SPA deploy independently: a failure in either one's package or deploy job does not keep the other from deploying.",
+        "`package-api` publishes the API stamped with the computed version and builds the bundle with the command in `contracts/pipeline.md`.",
+        "`package-api` runs `.github/scripts/test-migration-bundle.ps1` under Windows PowerShell against the runner's SQL Server LocalDB, and a failure there stops the job before it uploads anything.",
+        "`package-spa` builds with `VITE_API_BASE_URL` set to the output of `.github/scripts/api-origin.mjs infra/dmfitness.bicepparam`, and fails when the build output contains a `web.config`.",
+        "Each deploy job uploads its files under the blob names of `contracts/pipeline.md` with `--auth-mode login`, and passes `deploy-dmfitness.ps1` the URL and SHA-256 of each file, under the parameter names of `contracts/scripts.md`.",
+        "Each deploy job fails unless the Run Command's instance view reports `executionState` `Succeeded` and `exitCode` `0`. The script's output is printed so that a line in it cannot act as a workflow command.",
+        "Every `uses:` names a full 40-character commit hash, with the release tag in a comment.",
+        "`compute-version.mjs` run on the repository's `Directory.Build.props` with `57` and `62cb5a5e06f0a4d6a5cfbababa53e7744952ba08` prints exactly `0.1.57+62cb5a5` and exits 0.",
+        "`compute-version.mjs` prints nothing on standard output and exits 1 in each of these four runs: the property missing, the property duplicated, the count `5x`, the sha `XYZ`. The report gives the output of each run.",
+        "`api-origin.mjs infra/dmfitness.bicepparam` prints exactly `https://api.dmfitness.dev` and exits 0.",
+        "`api-origin.mjs` prints nothing on standard output and exits 1 in each of these two runs: a file without the `apiHostName` line, and a file with two of them.",
+        "`.github/rulesets/main.json` is valid JSON for an active ruleset on `refs/heads/main` that requires a pull request with 0 approvals, allows only merge commits, blocks force pushes and deletion, has no bypass actor, and requires the checks `API checks` and `Client checks` from GitHub Actions (integration id 15368).",
+        "`.github/dependabot.yml` asks for weekly updates of the `github-actions` ecosystem only, so the pinned action hashes do not go stale.",
+        "actionlint 1.7.12 run on `.github/workflows/ci-cd.yml` prints nothing and exits 0. The orchestrator supplies the binary in scratch, from `actionlint_1.7.12_windows_amd64.zip` of the release v1.7.12 of `rhysd/actionlint`, SHA-256 `6e7241b51e6817ea6a047693d8e6fed13b31819c9a0dd6c5a726e1592d22f6e9`. It is not committed, and the workflow holds no comment or setting that silences it."
+      ]
+    },
+    {
+      "id": "T5",
+      "title": "Write the deployment runbook, and update the README and the roadmap",
+      "agent": "sir-backend-engineer",
+      "domain": "backend",
+      "owns": [
+        "docs/deployment.md",
+        "docs/roadmap.md",
+        "README.md"
+      ],
+      "dependsOn": [
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "acceptance": [
+        "`docs/deployment.md` orders its steps so that each one needs only what an earlier step or a stated prerequisite provides, from an Azure subscription with a working `vm-shared` to a sign-in on `https://dmfitness.dev`.",
+        "The runbook says, before the GitHub setup, that a push to `main` made before that setup is complete fails at the deploy jobs and changes nothing on the VM, and that this includes the merge that brings the workflow in.",
+        "The Azure step previews with `az deployment sub what-if` before `az deployment sub create`, and shows how to read the result of `bootstrap-dmfitness`.",
+        "The DM Auth step registers a confidential client with the redirect URI `https://api.dmfitness.dev/signin-oidc` and the scopes `openid`, `profile`, `email` and `offline_access`.",
+        "The secrets step seeds `Authentication--DmAuth--ClientId` and `Authentication--DmAuth--ClientSecret` without putting either value on a command line, in shell history or in the repository, and removes any temporary file it used.",
+        "The DNS step creates A records for `dmfitness.dev` and `api.dmfitness.dev` at Cloudflare as DNS only, not proxied, and tells the reader where to read the address without stating it.",
+        "The certificate step issues a Let's Encrypt certificate for each site over HTTP-01 and pins the certificate authority with `--baseuri`.",
+        "The GitHub step creates the environment `production` with deployments from `main` only, its three secrets and the ruleset `main`, and lists secret scanning and push protection as settings to keep on.",
+        "The GitHub step covers the case where GitHub has already created the environment `production`, without a branch rule, because a deploy job ran before the setup.",
+        "The runbook has the reader check the .NET 10 runtime version on `vm-shared` before the first deployment. It says that 10.0.16 fixes GHSA-jhxf-6qff-p2jg, and that updating the Hosting Bundle restarts IIS, and so DM Auth too.",
+        "The post-deploy checks give an exact command or action and its expected result for each of: `/api/version`, `/health/ready`, the security headers of both sites, the catalog's 876 exercises, and the sign-in round trip.",
+        "The operation section covers: reading a failed deploy step by step, a failed migration and what state it leaves, going back to an earlier version, changing a vault secret, changing a host name, database backups, and patching.",
+        "The operation section says that the API pool's five variables are reset by each bootstrap, and that any other variable on that pool is removed.",
+        "The runbook states what sharing the VM means for trust: the GitHub identity of either application can run any script as LocalSystem on `vm-shared`, and a process on the VM can use the VM's identity, which reads the vaults of both applications.",
+        "The runbook states the known gap at sign-out: the local session ends, but DM Auth refuses the revocation of the refresh token until the client sends its credentials.",
+        "Every name, parameter, secret, job, check, output and path in the runbook matches the file in this repository that defines it.",
+        "Every `az` and `gh` command in the runbook uses only options that the command's own `--help` lists. None of the commands that change Azure or GitHub is run for this check.",
+        "The README describes `.github/workflows/ci-cd.yml` and its jobs as they are, and no longer mentions `ci.yml`.",
+        "The README's prerequisites and Database section install `dotnet-ef` with `dotnet tool restore`, not as a global tool, and the README's `dotnet ef database update` command works after it: run against a database named `DMFitness_Test_...`, it seeds 876 exercises. That database is dropped afterwards.",
+        "The README's Configuration section covers `KeyVault:DataProtectionKeyId`, and links to `docs/deployment.md` for production.",
+        "`docs/roadmap.md` says that deployment was moved ahead of the remaining MVP features, that v1 is still all of milestone 3, and that the first production deployment has not happened yet. It describes hosting as the shared VM and not as Azure SQL.",
+        "No file this task writes holds a subscription id, a tenant id, a secret value or a public IP address, and `docs/deployment.md` cites no path under `.sir/`."
+      ]
+    }
+  ]
+}
