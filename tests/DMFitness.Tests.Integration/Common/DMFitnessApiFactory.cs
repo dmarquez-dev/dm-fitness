@@ -1,5 +1,6 @@
 using DMFitness.Web.Common.Authentication;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -23,6 +24,12 @@ public class DMFitnessApiFactory
 	/// </summary>
 	public const string UnreachableConnectionString =
 		"Server=tcp:127.0.0.1,1;Database=DMFitness;Integrated Security=True;TrustServerCertificate=True;Connect Timeout=1;ConnectRetryCount=0";
+
+	/// <summary>
+	///		Gets a value indicating whether the host keeps its Data Protection keys in memory instead of in its database, which is unreachable here.
+	/// </summary>
+	protected virtual bool KeepsDataProtectionKeysInMemory =>
+		true;
 
 	/// <summary>
 	///		Points the host at the unreachable database, turns the Key Vault requirement off, leaves telemetry unconfigured and stubs DM Auth.
@@ -86,6 +93,12 @@ public class DMFitnessApiFactory
 				.AddHttpClient(DmAuthTokenClient.HttpClientName)
 				.ConfigurePrimaryHttpMessageHandler(() =>
 					new DmAuthStub());
+
+			if (KeepsDataProtectionKeysInMemory)
+			{
+				services.PostConfigure<KeyManagementOptions>(options =>
+					options.XmlRepository = new InMemoryXmlRepository());
+			}
 		});
 	}
 }

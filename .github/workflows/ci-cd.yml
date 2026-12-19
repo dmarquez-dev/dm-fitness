@@ -1,0 +1,437 @@
+# Tests every pull request into main. On main, after a merge or when started by hand, it runs the same
+# checks, then packages and deploys the API and the SPA to IIS on vm-shared.
+#
+# A deploy job uploads its files to private blob storage and runs infra/scripts/deploy-dmfitness.ps1,
+# from the commit being deployed, on the VM through a managed Run Command. The API's files are the
+# published site and an EF Core migration bundle, which the script runs before the new code starts.
+# The API and the SPA have separate package and deploy jobs, so one failing does not stop the other.
+#
+# The ruleset for main requires the checks named API checks and Client checks. Only the deploy jobs read
+# a secret or may request an OIDC token, and they never run for a pull request.
+
+name: CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request cancels the run still in progress. Every other run is in a group
+# of its own, so a newer push to main cancels no running job. The deploy jobs have groups of their own,
+# where a deploy still waiting for an earlier one may be replaced by a newer one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  api:
+    name: API checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      # The integration tests need a real SQL Server. The sa password is generated here, masked in
+      # the log and handed to later steps through GITHUB_ENV, so no password is written in this file.
+      - name: Start SQL Server
+        run: |
+          MSSQL_SA_PASSWORD="$(openssl rand -hex 24 | tr 'a-f' 'A-F')$(openssl rand -hex 24)"
+          echo "::add-mask::$MSSQL_SA_PASSWORD"
+          export MSSQL_SA_PASSWORD
+          echo "MSSQL_SA_PASSWORD=$MSSQL_SA_PASSWORD" >> "$GITHUB_ENV"
+          echo "DMFITNESS_TEST_SQLSERVER=Server=localhost,1433;User ID=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True" >> "$GITHUB_ENV"
+          docker run --detach --name sqlserver \
+            --env ACCEPT_EULA=Y \
+            --env MSSQL_SA_PASSWORD \
+            --publish 1433:1433 \
+            mcr.microsoft.com/mssql/server:2025-latest
+
+      - name: Wait for SQL Server
+        run: |
+          export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"
+          for attempt in $(seq 1 60); do
+            if docker exec --env SQLCMDPASSWORD sqlserver \
+              /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -Q "SELECT 1" > /dev/null 2>&1; then
+              echo "SQL Server answered a query after $attempt attempt(s)."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "SQL Server did not answer a query within 120 seconds."
+          docker logs sqlserver
+          exit 1
+
+      - name: Build
+        run: dotnet build src/DMFitness.sln --configuration Release
+
+      - name: Test
+        run: dotnet test src/DMFitness.sln --configuration Release --no-build
+
+  client:
+    name: Client checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: src/DMFitness.Client/package-lock.json
+
+      - name: Install
+        working-directory: src/DMFitness.Client
+        run: npm ci
+
+      - name: Lint
+        working-directory: src/DMFitness.Client
+        run: npm run lint
+
+      - name: Build
+        working-directory: src/DMFitness.Client
+        run: npm run build
+
+      - name: Test
+        working-directory: src/DMFitness.Client
+        run: npm test
+
+  version:
+    name: Compute the version
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.compute.outputs.version }}
+    steps:
+      # The full history, because PATCH is the first-parent commit count: the default shallow checkout
+      # would count 1 for every build.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      # Each assignment is a statement of its own, so the step stops when git or the script fails.
+      - name: Compute the version
+        id: compute
+        run: |
+          commit_count="$(git rev-list --count --first-parent HEAD)"
+          version="$(node .github/scripts/compute-version.mjs Directory.Build.props "$commit_count" "$GITHUB_SHA")"
+          echo "Version: ${version}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+  # Runs on Windows so that the migration bundle is proven on the operating system it is built for.
+  # Steps use PowerShell 7, the default shell there, unless they say otherwise. PowerShell reports only
+  # the last command's exit code, so each step runs one program.
+  package-api:
+    name: Package the API
+    needs: [api, client, version]
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore the solution
+        run: dotnet restore src/DMFitness.sln
+
+      - name: Restore the .NET local tools
+        run: dotnet tool restore
+
+      - name: Publish the API
+        env:
+          DMFITNESS_VERSION: ${{ needs.version.outputs.version }}
+        run: dotnet publish src/DMFitness.Web/DMFitness.Web.csproj --configuration Release --output "$env:RUNNER_TEMP/api-publish" "-p:InformationalVersion=$env:DMFITNESS_VERSION"
+
+      # Builds without a secret and without a database connection.
+      - name: Build the migration bundle
+        env:
+          ASPNETCORE_ENVIRONMENT: Production
+        run: |
+          New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/package" | Out-Null
+          dotnet ef migrations bundle --project src/DMFitness.Infrastructure --startup-project src/DMFitness.Infrastructure --configuration Release --target-runtime win-x64 --output "$env:RUNNER_TEMP/package/efbundle.exe"
+
+      # Started on its own first: creating the instance can take longer than a connection waits.
+      - name: Start SQL Server LocalDB
+        run: sqllocaldb start MSSQLLocalDB
+
+      # Windows PowerShell 5.1, which also runs the bundle on the VM. It applies the bundle twice to a
+      # new database and drops the database.
+      - name: Test the migration bundle
+        shell: powershell
+        run: .github/scripts/test-migration-bundle.ps1 -BundlePath "$env:RUNNER_TEMP/package/efbundle.exe" -ServerConnectionString 'Server=(localdb)\MSSQLLocalDB;Integrated Security=True;TrustServerCertificate=True;Connect Timeout=60'
+
+      - name: Zip the publish output with its files at the archive root
+        run: |
+          foreach ($file in 'DMFitness.Web.dll', 'web.config') {
+            if (-not (Test-Path -LiteralPath "$env:RUNNER_TEMP/api-publish/$file" -PathType Leaf)) {
+              throw "The publish output has no $file at its root"
+            }
+          }
+          [System.IO.Compression.ZipFile]::CreateFromDirectory("$env:RUNNER_TEMP/api-publish", "$env:RUNNER_TEMP/package/api.zip")
+
+      - name: Upload the package for the deploy job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-package
+          path: ${{ runner.temp }}/package
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy-api:
+    name: Deploy the API to vm-shared
+    needs: package-api
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    permissions:
+      id-token: write
+      contents: read
+    concurrency:
+      group: deploy-api
+      cancel-in-progress: false
+    steps:
+      - name: Check out the commit being deployed
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: api-package
+          path: ${{ runner.temp }}/package
+
+      - name: Sign in to Azure
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Upload the package and the migration bundle to staging storage
+        id: upload
+        env:
+          PACKAGE_PATH: ${{ runner.temp }}/package/api.zip
+          BUNDLE_PATH: ${{ runner.temp }}/package/efbundle.exe
+        run: |
+          blob_base="api/${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          container_url="https://stdmfitnessdeploy.blob.core.windows.net/deploy-packages"
+          package_digest="$(sha256sum "$PACKAGE_PATH")"
+          bundle_digest="$(sha256sum "$BUNDLE_PATH")"
+          az storage blob upload --auth-mode login --account-name stdmfitnessdeploy --container-name deploy-packages \
+            --name "${blob_base}.zip" --file "$PACKAGE_PATH" --only-show-errors --output none
+          az storage blob upload --auth-mode login --account-name stdmfitnessdeploy --container-name deploy-packages \
+            --name "${blob_base}.exe" --file "$BUNDLE_PATH" --only-show-errors --output none
+          {
+            echo "package-url=${container_url}/${blob_base}.zip"
+            echo "package-sha256=${package_digest%% *}"
+            echo "bundle-url=${container_url}/${blob_base}.exe"
+            echo "bundle-sha256=${bundle_digest%% *}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Run the deploy script on vm-shared
+        id: run-command
+        env:
+          PACKAGE_URL: ${{ steps.upload.outputs.package-url }}
+          PACKAGE_SHA256: ${{ steps.upload.outputs.package-sha256 }}
+          BUNDLE_URL: ${{ steps.upload.outputs.bundle-url }}
+          BUNDLE_SHA256: ${{ steps.upload.outputs.bundle-sha256 }}
+        run: |
+          location="$(az vm show --resource-group rg-shared --name vm-shared --query location --output tsv)"
+          if [ -z "$location" ]; then
+            echo "::error::az vm show returned no location for vm-shared"
+            exit 1
+          fi
+          az vm run-command create --resource-group rg-shared --vm-name vm-shared --name deploy-dmfitness-api \
+            --location "$location" \
+            --script @infra/scripts/deploy-dmfitness.ps1 \
+            --parameters Target=Api "PackageUrl=$PACKAGE_URL" "PackageSha256=$PACKAGE_SHA256" \
+              "BundleUrl=$BUNDLE_URL" "BundleSha256=$BUNDLE_SHA256" \
+            --async-execution false \
+            --timeout-in-seconds 900 \
+            --only-show-errors --output none
+
+      # az vm run-command create exits 0 when the script fails, so the outcome is read from the instance
+      # view. The script's output is printed with workflow commands stopped, so no line of it can act as one.
+      - name: Check the deploy script's outcome
+        if: ${{ !cancelled() && steps.run-command.outcome != 'skipped' }}
+        run: |
+          view="$(az vm run-command show --resource-group rg-shared --vm-name vm-shared --name deploy-dmfitness-api --instance-view --output json)"
+          execution_state="$(jq -r '.instanceView.executionState // ""' <<< "$view")"
+          exit_code="$(jq -r '.instanceView.exitCode // ""' <<< "$view")"
+          stop_token="$(openssl rand -hex 16)"
+          echo "::stop-commands::${stop_token}"
+          echo "--- instanceView.output ---"
+          jq -r '.instanceView.output // ""' <<< "$view"
+          echo "--- instanceView.error ---"
+          jq -r '.instanceView.error // ""' <<< "$view"
+          echo "::${stop_token}::"
+          echo "executionState: ${execution_state}, exitCode: ${exit_code}"
+          if [ "$execution_state" != "Succeeded" ] || [ "$exit_code" != "0" ]; then
+            echo "::error::The deploy script did not succeed (executionState ${execution_state}, exitCode ${exit_code})"
+            exit 1
+          fi
+
+  package-spa:
+    name: Package the SPA
+    needs: [api, client, version]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: src/DMFitness.Client/package-lock.json
+
+      - name: Read the API's origin
+        id: api-origin
+        run: |
+          api_origin="$(node .github/scripts/api-origin.mjs infra/dmfitness.bicepparam)"
+          echo "API origin: ${api_origin}"
+          echo "api-origin=${api_origin}" >> "$GITHUB_OUTPUT"
+
+      - name: Install
+        working-directory: src/DMFitness.Client
+        run: npm ci
+
+      - name: Build
+        working-directory: src/DMFitness.Client
+        env:
+          VITE_API_BASE_URL: ${{ steps.api-origin.outputs.api-origin }}
+        run: npm run build
+
+      - name: Zip the build output with its files at the archive root
+        run: |
+          dist_dir="$GITHUB_WORKSPACE/src/DMFitness.Client/dist"
+          test -f "$dist_dir/index.html"
+          web_config="$(find "$dist_dir" -iname web.config -print -quit)"
+          if [ -n "$web_config" ]; then
+            echo "::error::The SPA build output holds a web.config; only bootstrap-dmfitness writes the site's web.config"
+            exit 1
+          fi
+          (cd "$dist_dir" && zip -r -q -X "$RUNNER_TEMP/spa.zip" .)
+
+      - name: Upload the package for the deploy job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spa-package
+          path: ${{ runner.temp }}/spa.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy-spa:
+    name: Deploy the SPA to vm-shared
+    needs: package-spa
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    permissions:
+      id-token: write
+      contents: read
+    concurrency:
+      group: deploy-spa
+      cancel-in-progress: false
+    steps:
+      - name: Check out the commit being deployed
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: spa-package
+          path: ${{ runner.temp }}/package
+
+      - name: Sign in to Azure
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Upload the package to staging storage
+        id: upload
+        env:
+          PACKAGE_PATH: ${{ runner.temp }}/package/spa.zip
+        run: |
+          blob_name="spa/${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.zip"
+          package_digest="$(sha256sum "$PACKAGE_PATH")"
+          az storage blob upload --auth-mode login --account-name stdmfitnessdeploy --container-name deploy-packages \
+            --name "$blob_name" --file "$PACKAGE_PATH" --only-show-errors --output none
+          {
+            echo "package-url=https://stdmfitnessdeploy.blob.core.windows.net/deploy-packages/${blob_name}"
+            echo "package-sha256=${package_digest%% *}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Run the deploy script on vm-shared
+        id: run-command
+        env:
+          PACKAGE_URL: ${{ steps.upload.outputs.package-url }}
+          PACKAGE_SHA256: ${{ steps.upload.outputs.package-sha256 }}
+        run: |
+          location="$(az vm show --resource-group rg-shared --name vm-shared --query location --output tsv)"
+          if [ -z "$location" ]; then
+            echo "::error::az vm show returned no location for vm-shared"
+            exit 1
+          fi
+          az vm run-command create --resource-group rg-shared --vm-name vm-shared --name deploy-dmfitness-spa \
+            --location "$location" \
+            --script @infra/scripts/deploy-dmfitness.ps1 \
+            --parameters Target=Spa "PackageUrl=$PACKAGE_URL" "PackageSha256=$PACKAGE_SHA256" \
+            --async-execution false \
+            --timeout-in-seconds 900 \
+            --only-show-errors --output none
+
+      # az vm run-command create exits 0 when the script fails, so the outcome is read from the instance
+      # view. The script's output is printed with workflow commands stopped, so no line of it can act as one.
+      - name: Check the deploy script's outcome
+        if: ${{ !cancelled() && steps.run-command.outcome != 'skipped' }}
+        run: |
+          view="$(az vm run-command show --resource-group rg-shared --vm-name vm-shared --name deploy-dmfitness-spa --instance-view --output json)"
+          execution_state="$(jq -r '.instanceView.executionState // ""' <<< "$view")"
+          exit_code="$(jq -r '.instanceView.exitCode // ""' <<< "$view")"
+          stop_token="$(openssl rand -hex 16)"
+          echo "::stop-commands::${stop_token}"
+          echo "--- instanceView.output ---"
+          jq -r '.instanceView.output // ""' <<< "$view"
+          echo "--- instanceView.error ---"
+          jq -r '.instanceView.error // ""' <<< "$view"
+          echo "::${stop_token}::"
+          echo "executionState: ${execution_state}, exitCode: ${exit_code}"
+          if [ "$execution_state" != "Succeeded" ] || [ "$exit_code" != "0" ]; then
+            echo "::error::The deploy script did not succeed (executionState ${execution_state}, exitCode ${exit_code})"
+            exit 1
+          fi

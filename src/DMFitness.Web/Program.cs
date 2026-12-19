@@ -8,6 +8,7 @@ using DMFitness.Web.Common.Security;
 using DMFitness.Web.Features.Auth;
 using DMFitness.Web.Features.Exercises;
 using DMFitness.Web.Features.Health;
+using DMFitness.Web.Features.Version;
 using Microsoft.Net.Http.Headers;
 using Microsoft.OpenTelemetry;
 
@@ -50,8 +51,15 @@ builder.Services
 	.AddApplication()
 	.AddInfrastructure(builder.Configuration);
 
+builder.Services.AddDataProtectionKeyEncryption(
+	builder.Configuration,
+	builder.Environment);
+
 builder.Services.AddSingleton(clientOrigins);
-builder.Services.AddDmAuthAuthentication(dmAuthSettings);
+
+builder.Services.AddDmAuthAuthentication(
+	dmAuthSettings,
+	builder.Environment);
 
 builder.Services.ConfigureHttpJsonOptions(options =>
 	options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -76,9 +84,22 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddOpenApi();
 
+// Pins browsers to https for two years, subdomains included.
+builder.Services.AddHsts(options =>
+{
+	options.MaxAge = TimeSpan.FromDays(730);
+	options.IncludeSubDomains = true;
+});
+
 var app = builder.Build();
 
 app.UseExceptionHandler();
+
+if (!app.Environment.IsDevelopment())
+{
+	app.UseHsts();
+}
+
 app.UseCors();
 
 // The anti-forgery check runs before authentication and authorization, so a request without the header is refused whatever its session.
@@ -97,5 +118,6 @@ if (openApiEnabled)
 app.MapHealthEndpoints();
 app.MapAuthEndpoints();
 app.MapExerciseEndpoints();
+app.MapVersionEndpoints();
 
 app.Run();

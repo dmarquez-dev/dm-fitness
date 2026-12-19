@@ -1,0 +1,53 @@
+{
+  "id": "20261218-2221-azure-deployment",
+  "name": "azure-deployment",
+  "scope": "standard",
+  "brief": "Make DM Fitness deployable to the shared Azure VM the way DM Auth is. The session adds Bicep for rg-dmfitness (Key Vault, Data Protection key, Application Insights, GitHub OIDC identity, private staging storage), a bootstrap script and a deploy script for the VM, and a CI/CD workflow that tests every pull request and deploys the API and the SPA separately from main. Migrations and the exercise catalog seed are applied by an EF Core migration bundle on each API deploy. The API is hardened for production: Secure cookies, HSTS, Data Protection keys kept in the database and protected by Key Vault, and a version endpoint. The SPA is served at dmfitness.dev and the API at api.dmfitness.dev, signing in against api.auth.dmauth.dev. Nothing in Azure, DNS, GitHub settings or DM Auth is changed by the session: a runbook takes the user through it after the merge.",
+  "branchType": "feat",
+  "integration": "pr",
+  "status": "WRAPPED",
+  "started": "2026-12-18T22:21:51Z",
+  "ended": "2026-12-19T04:19:13Z",
+  "parent": null,
+  "children": [],
+  "runs": [
+    {
+      "cc": "750ce4da-170b-4940-8b0a-7f2469832bf5",
+      "phase": "discuss",
+      "sir": "1.0.62",
+      "started": "2026-12-18T22:21:51Z",
+      "ended": "2026-12-18T22:34:46Z",
+      "outcome": "complete"
+    },
+    {
+      "cc": "d9e4bd6c-e00a-49bf-b754-49a00e03681f",
+      "phase": "spec",
+      "sir": "1.0.62",
+      "started": "2026-12-18T22:55:01Z",
+      "ended": "2026-12-18T23:25:26Z",
+      "outcome": "complete"
+    },
+    {
+      "cc": "6c905dc8-3ff1-4d28-b421-57e77fe30a99",
+      "phase": "implement",
+      "sir": "1.0.62",
+      "started": "2026-12-18T23:29:46Z",
+      "ended": "2026-12-19T00:48:36Z",
+      "outcome": "complete"
+    },
+    {
+      "cc": "7560925c-6c1f-426e-99e5-ce6ce5676f29",
+      "phase": "review",
+      "sir": "1.0.62",
+      "started": "2026-12-19T00:50:19Z",
+      "ended": "2026-12-19T04:19:13Z",
+      "outcome": "complete"
+    }
+  ],
+  "metrics": {
+    "userInteractions": 5,
+    "escalationsRaised": 4,
+    "reviewRounds": 1
+  },
+  "pushed": true
+}

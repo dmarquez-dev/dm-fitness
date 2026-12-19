@@ -22,12 +22,16 @@ public static class AuthenticationServiceCollectionExtensions
 	///		Registers cookie authentication as the default scheme and OpenID Connect against DM Auth as the sign-in scheme.
 	///		The flow is Authorization Code with PKCE S256, query response mode and client_secret_post, and the tokens are saved in the encrypted session cookie.
 	///		Every endpoint requires a signed-in user unless it is marked anonymous.
+	///		The session, correlation and nonce cookies are always Secure outside Development; in Development they are Secure only over https, because the API is served over http there.
 	/// </summary>
 	/// <param name="services">
 	///		The service collection to register into.
 	/// </param>
 	/// <param name="settings">
 	///		The validated DM Auth settings.
+	/// </param>
+	/// <param name="environment">
+	///		The host environment, which decides whether the cookies are always Secure.
 	/// </param>
 	/// <returns>
 	///		The service collection, for chaining.
@@ -37,10 +41,16 @@ public static class AuthenticationServiceCollectionExtensions
 	/// </exception>
 	public static IServiceCollection AddDmAuthAuthentication(
 		this IServiceCollection services,
-		DmAuthSettings settings)
+		DmAuthSettings settings,
+		IHostEnvironment environment)
 	{
 		ArgumentNullException.ThrowIfNull(services);
 		ArgumentNullException.ThrowIfNull(settings);
+		ArgumentNullException.ThrowIfNull(environment);
+
+		var cookieSecurePolicy = environment.IsDevelopment()
+			? CookieSecurePolicy.SameAsRequest
+			: CookieSecurePolicy.Always;
 
 		services.AddHttpClient(
 			DmAuthTokenClient.HttpClientName,
@@ -59,7 +69,7 @@ public static class AuthenticationServiceCollectionExtensions
 				options.Cookie.Name = SessionCookieName;
 				options.Cookie.HttpOnly = true;
 				options.Cookie.SameSite = SameSiteMode.Lax;
-				options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+				options.Cookie.SecurePolicy = cookieSecurePolicy;
 				options.EventsType = typeof(SessionCookieEvents);
 			})
 			.AddOpenIdConnect(options =>
@@ -84,10 +94,10 @@ public static class AuthenticationServiceCollectionExtensions
 
 				options.CorrelationCookie.HttpOnly = true;
 				options.CorrelationCookie.SameSite = SameSiteMode.Lax;
-				options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+				options.CorrelationCookie.SecurePolicy = cookieSecurePolicy;
 				options.NonceCookie.HttpOnly = true;
 				options.NonceCookie.SameSite = SameSiteMode.Lax;
-				options.NonceCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+				options.NonceCookie.SecurePolicy = cookieSecurePolicy;
 			});
 
 		// The handler's code exchange and discovery go through the same named client as the refresh and revocation calls, so they share its timeout.

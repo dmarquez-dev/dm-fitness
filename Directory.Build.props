@@ -6,4 +6,15 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 	</PropertyGroup>
 
+	<!--
+		The build version is MAJOR.MINOR.PATCH. MAJOR.MINOR is declared here and nowhere else; bump it in a pull request.
+		A build given no version is MAJOR.MINOR.0-dev. A build for deployment passes MAJOR.MINOR.PATCH+<7-character commit sha> as InformationalVersion.
+		IncludeSourceRevisionInInformationalVersion is false because the .NET SDK otherwise appends the source revision to either value.
+	-->
+	<PropertyGroup>
+		<DmFitnessMajorMinorVersion>0.1</DmFitnessMajorMinorVersion>
+		<Version>$(DmFitnessMajorMinorVersion).0-dev</Version>
+		<IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+	</PropertyGroup>
+
 </Project>

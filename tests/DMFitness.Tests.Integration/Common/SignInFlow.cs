@@ -89,6 +89,46 @@ public static class SignInFlow
 			: [];
 
 	/// <summary>
+	///		Sends GET <paramref name="path"/> with every cookie <paramref name="cookieSource"/> set, whatever their attributes.
+	///		A browser would withhold a Secure cookie over http, or a cookie from another host; this does not.
+	/// </summary>
+	/// <param name="client">
+	///		A client that keeps no cookies of its own.
+	/// </param>
+	/// <param name="path">
+	///		The path and query to request.
+	/// </param>
+	/// <param name="cookieSource">
+	///		The response whose cookies are sent.
+	/// </param>
+	/// <returns>
+	///		The response, which the caller disposes.
+	/// </returns>
+	public static async Task<HttpResponseMessage> GetWithCookiesOfAsync(
+		HttpClient client,
+		string path,
+		HttpResponseMessage cookieSource)
+	{
+		var cookies = SetCookies(cookieSource)
+			.Select(cookie =>
+				cookie.Split(';')[0]);
+
+		using var request = new HttpRequestMessage(
+			HttpMethod.Get,
+			path);
+
+		request.Headers.Add(
+			"Cookie",
+			string.Join(
+				"; ",
+				cookies));
+
+		return await client.SendAsync(
+			request,
+			TestContext.Current.CancellationToken);
+	}
+
+	/// <summary>
 	///		Returns the attributes of a Set-Cookie value, lower-cased, without the name and value, so an attribute check cannot match the encrypted value.
 	/// </summary>
 	/// <param name="setCookie">

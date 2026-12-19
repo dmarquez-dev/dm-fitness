@@ -2,7 +2,7 @@
 
 The milestones that take DM Fitness from its foundation to the product described in the
 [vision](vision.md). Milestones are delivered in order, and each lists its features in the order
-they are built.
+they are built, unless its status says otherwise.
 
 ## How to read this roadmap
 
@@ -49,7 +49,12 @@ from its first row, and every pull request is checked before it merges.
 **Outcome:** on a phone, a signed-in user logs strength, bodyweight and cardio workouts, sees their
 history, and plans programs that a workout starts from, in a live deployment.
 
-**Status:** In progress.
+**Status:** In progress. Feature 1 is done.
+
+Deployment, feature 10, was moved ahead of the remaining MVP features, so that each of them reaches
+production as it merges. It keeps its number in the list. The templates, the CI/CD workflow and the
+[runbook](deployment.md) are written, but the first production deployment has not happened yet. v1 is
+still all of this milestone: deploying early does not make v1 smaller.
 
 1. Exercise catalog, seeded from free-exercise-db's data fields as recommended below.
 2. User-defined custom exercises, alongside the seeded catalog.
@@ -60,10 +65,11 @@ history, and plans programs that a workout starts from, in a live deployment.
 7. Programs and routines.
 8. Starting a workout from a program.
 9. A mobile-first installable PWA shell: a web app manifest and installability only, no offline.
-10. Azure deployment, live before the first real use. Serve the client and the API on the
-    same site, or put the API behind the client's origin: the API's session cookie is
-    `SameSite=Lax`, so the browser does not send it with the client's requests to an API on
-    another site.
+10. Azure deployment, live before the first real use. The client, at `dmfitness.dev`, and the API,
+    at `api.dmfitness.dev`, run in IIS on `vm-shared`, the Windows VM they share with DM Auth. The
+    database is on that VM's SQL Server Express. The two addresses are on the same site, which the
+    session cookie needs: it is `SameSite=Lax`, so the browser would not send it with the client's
+    requests to an API on another site.
 
 Units: kg/lb is a per-user preference. Every load is stored in kg and converted for display in
 the user's chosen unit.

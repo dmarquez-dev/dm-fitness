@@ -1,0 +1,154 @@
+{
+  "session": "20261218-2221-azure-deployment",
+  "updatedAt": "2026-12-19T04:19:13Z",
+  "worktree": "C:/Users/dmarq/Development/Repos/dm-fitness/.claude-worktrees/20261218-2221-azure-deployment",
+  "branch": "feat/azure-deployment",
+  "verification": [
+    {
+      "command": "dotnet build src/DMFitness.sln",
+      "runnable": true,
+      "probe": "4 Warning(s) 0 Error(s); warning NU1903: Package 'Microsoft.Bcl.Cryptography' 10.0.2 has a known high severity vulnerability, https://github.com/advisories/GHSA-jhxf-6qff-p2jg"
+    },
+    {
+      "command": "dotnet test src/DMFitness.sln",
+      "runnable": true,
+      "probe": "run with --no-build after the build: Passed! - Failed: 0, Passed: 72 (Unit); Passed! - Failed: 0, Passed: 78 (Integration), exit=0"
+    },
+    {
+      "command": "npm run build (src/DMFitness.Client)",
+      "runnable": true,
+      "probe": "re-probed after npm ci: ✓ built in 227ms, exit=0"
+    },
+    {
+      "command": "npm run lint (src/DMFitness.Client)",
+      "runnable": true,
+      "probe": "re-probed after npm ci: > eslint . with no finding printed, exit=0"
+    },
+    {
+      "command": "npm test (src/DMFitness.Client)",
+      "runnable": true,
+      "probe": "re-probed after npm ci: Test Files 12 passed (12); Tests 73 passed (73), exit=0"
+    },
+    {
+      "command": "npm run test:e2e (src/DMFitness.Client)",
+      "runnable": true,
+      "probe": "re-probed at ff16401 for Gate 3: 29 passed (8.7s), exit=0"
+    }
+  ],
+  "tasks": [
+    { "id": "T1", "status": "done", "revisionRounds": 0, "startRef": "62cb5a5e06f0a4d6a5cfbababa53e7744952ba08", "commit": "c8dcb1a7b83537a5937d62017faa642753df2ad4", "model": "opus" },
+    { "id": "T2", "status": "done", "revisionRounds": 0, "startRef": "62cb5a5e06f0a4d6a5cfbababa53e7744952ba08", "commit": "5ec4c3d4c5d4575f7ee8c4bcaa8eef6369055736", "model": "opus" },
+    { "id": "T3", "status": "done", "revisionRounds": 0, "startRef": "c8dcb1a7b83537a5937d62017faa642753df2ad4", "commit": "aa9bc199f52c14085f601763020fbb73fbdcfafe", "model": "opus" },
+    { "id": "T4", "status": "done", "revisionRounds": 0, "startRef": "aa9bc199f52c14085f601763020fbb73fbdcfafe", "commit": "9f2402b819a7eb2afd8c80f117828d2421664a0e", "model": "opus" },
+    { "id": "T5", "status": "done", "revisionRounds": 1, "startRef": "9f2402b819a7eb2afd8c80f117828d2421664a0e", "commit": "6edebe65236de930b1ccbc000e232e05b68090c7", "model": "opus" }
+  ],
+  "escalations": [
+    {
+      "id": "E1",
+      "question": "Which host names serve the SPA and the API in production?",
+      "reason": "external-contract",
+      "resolved": true,
+      "answer": "Outside the menu: the newly registered domain dmfitness.dev, with the SPA at dmfitness.dev and the API at api.dmfitness.dev (corrected by the user from app. right after the gate). The options presented are in discussion.md, D2."
+    },
+    {
+      "id": "E2",
+      "question": "Does the repository stay private or become public for the production deployment setup?",
+      "reason": "expensive-to-reverse",
+      "resolved": true,
+      "answer": "Make the repository public, as DM Auth's is, after a secrets scan (changed by the user from stay private right after the gate). Done by the user on 2026-12-18. The options presented are in discussion.md, D3."
+    },
+    {
+      "id": "E3",
+      "taskId": "T2",
+      "question": "The contract and two signed criteria (T2 criterion 14, T5 criterion 13) say the API pool carries six variables, but the contract's table lists five. Is the number wrong, or is a variable missing?",
+      "reason": "ambiguous",
+      "resolved": true,
+      "answer": "Correct six to five, in the contract and in both criteria.",
+      "options": [
+        {
+          "summary": "Correct six to five in the contract and in both criteria",
+          "rationale": "Every setting the API reads is already supplied by one of the five pool variables, a vault secret or the committed appsettings.json, so nothing is missing and no code changes.",
+          "evidence": {
+            "kind": "repo",
+            "sources": [
+              ".sir/sessions/20261218-2221-azure-deployment/contracts/azure-resources.md",
+              "src/DMFitness.Web/appsettings.json",
+              "src/DMFitness.Web/Common/Configuration/KeyVaultConfiguration.cs",
+              "../dm-auth/infra/scripts/bootstrap-dmauth.ps1"
+            ]
+          }
+        },
+        {
+          "summary": "Keep six and name the missing variable and its value",
+          "rationale": "Right only if a production setting was left out of the table; the bootstrap script then gains one entry.",
+          "evidence": { "kind": "judgment" }
+        }
+      ]
+    },
+    {
+      "id": "E4",
+      "taskId": "T1",
+      "question": "The contract says the API sends Strict-Transport-Security on HTTPS responses outside Development, but a 500 written by the exception handler carries none. Must a 500 carry it too?",
+      "reason": "ambiguous",
+      "resolved": true,
+      "answer": "Keep the code and fix the wording: the contract sentence excludes a 500 written by the exception handler.",
+      "options": [
+        {
+          "summary": "Keep the code and amend the contract sentence to exclude responses written by the exception handler",
+          "rationale": "UseHsts is the framework's standard middleware, T1 criterion 17 is met, and browsers remember the policy from any earlier https response, so only a browser whose first response is a 500 is affected.",
+          "evidence": {
+            "kind": "repo",
+            "sources": ["src/DMFitness.Web/Program.cs", ".sir/sessions/20261218-2221-azure-deployment/reviews/T1.md"]
+          }
+        },
+        {
+          "summary": "Send the header on 500s too, with a small middleware that sets it as the response starts, and a test for a 500",
+          "rationale": "Meets the contract literally and matches what DM Auth's code appears to do, but adds custom code that repeats the https check and the localhost exclusion.",
+          "evidence": {
+            "kind": "repo",
+            "sources": [".sir/sessions/20261218-2221-azure-deployment/reviews/T1.md", "../dm-auth/src/DMAuth.Web/Program.cs"]
+          }
+        }
+      ]
+    }
+  ],
+  "amendments": [
+    {
+      "id": "A1",
+      "escalation": "E3",
+      "artifact": "contracts/azure-resources.md",
+      "before": "The pool carries exactly the six variables above.",
+      "after": "The pool carries exactly the five variables above.",
+      "inFlight": ["T1", "T2"]
+    },
+    {
+      "id": "A2",
+      "escalation": "E3",
+      "artifact": "manifest.json",
+      "before": "T2 criterion 14: exactly the six variables of contracts/azure-resources.md",
+      "after": "T2 criterion 14: exactly the five variables of contracts/azure-resources.md",
+      "inFlight": ["T1", "T2"]
+    },
+    {
+      "id": "A3",
+      "escalation": "E3",
+      "artifact": "manifest.json",
+      "before": "T5 criterion 13: the API pool's six variables are reset by each bootstrap",
+      "after": "T5 criterion 13: the API pool's five variables are reset by each bootstrap",
+      "inFlight": ["T1", "T2"]
+    },
+    {
+      "id": "A4",
+      "escalation": "E4",
+      "artifact": "contracts/azure-resources.md",
+      "before": "The API sends the same Strict-Transport-Security value on HTTPS responses outside Development.",
+      "after": "The API sends the same Strict-Transport-Security value on HTTPS responses outside Development, except on a 500 written by the exception handler.",
+      "inFlight": []
+    }
+  ],
+  "metrics": {
+    "userInteractions": 5,
+    "escalationsRaised": 4,
+    "reviewRounds": 1
+  }
+}

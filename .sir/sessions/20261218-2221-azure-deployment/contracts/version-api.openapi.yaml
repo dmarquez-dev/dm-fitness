@@ -1,0 +1,31 @@
+# frozen: 20261218-2221-azure-deployment, Gate 2
+openapi: 3.1.0
+info:
+  title: DM Fitness API, build version
+  version: "1"
+paths:
+  /api/version:
+    get:
+      operationId: getVersion
+      summary: The version of the running API. Anonymous, exempt from the default-deny policy.
+      security: []
+      responses:
+        "200":
+          description: The informational version the DMFitness.Web assembly was built with, unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BuildVersion"
+components:
+  schemas:
+    BuildVersion:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: string
+          description: >-
+            MAJOR.MINOR.PATCH+<7-character commit sha> on a build the workflow stamped,
+            MAJOR.MINOR.0-dev on a build given no version.
+          examples: ["0.1.57+62cb5a5", "0.1.0-dev"]

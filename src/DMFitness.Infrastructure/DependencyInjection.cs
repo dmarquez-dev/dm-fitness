@@ -2,6 +2,7 @@ using DMFitness.Application.Common.Interfaces;
 using DMFitness.Infrastructure.HealthChecks;
 using DMFitness.Infrastructure.Persistence;
 using DMFitness.Infrastructure.Persistence.Repositories;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,10 +21,14 @@ public static class DependencyInjection
 
 	private const string DatabaseCheckName = "database";
 
+	// Changing this name makes every existing session cookie unreadable.
+	private const string DataProtectionApplicationName = "DMFitness";
+
 	private static readonly TimeSpan DatabaseCheckTimeout = TimeSpan.FromSeconds(5);
 
 	/// <summary>
 	///		Registers the SQL Server database context, the exercise read repository, the health-check service with its database check, and the health-check runner.
+	///		Data Protection keys are stored in the same database under a fixed application name, so every API host on that database reads the same session cookies.
 	///		The connection string is read from "ConnectionStrings:FitnessDb" and validated here, so a missing value fails startup.
 	/// </summary>
 	/// <param name="services">
@@ -61,6 +66,11 @@ public static class DependencyInjection
 				options.UseSqlServer(connectionString),
 			contextLifetime: ServiceLifetime.Scoped,
 			optionsLifetime: ServiceLifetime.Scoped);
+
+		services
+			.AddDataProtection()
+			.SetApplicationName(DataProtectionApplicationName)
+			.PersistKeysToDbContext<FitnessDbContext>();
 
 		services
 			.AddHealthChecks()

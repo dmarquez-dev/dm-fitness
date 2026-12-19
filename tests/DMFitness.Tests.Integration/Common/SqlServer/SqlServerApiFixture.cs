@@ -4,7 +4,7 @@ namespace DMFitness.Tests.Integration.Common.SqlServer;
 
 /// <summary>
 ///		A class fixture that gives one test class its own database, migrated and seeded by the application's migration, and a host that reads it.
-///		The database is dropped when the fixture is disposed. Tests that use it only read, so they may share it within the class.
+///		The database is dropped when the fixture is disposed. Apart from the Data Protection keys the host stores, tests that use it only read, so they may share it within the class.
 /// </summary>
 public sealed class SqlServerApiFixture
 	: IAsyncLifetime
