@@ -1,0 +1,113 @@
+{
+  "session": "20261221-1928-session-refresh-reliability",
+  "updatedAt": "2026-12-21T20:24:48Z",
+  "worktree": "C:/Users/dmarq/Development/Repos/dm-fitness/.claude-worktrees/20261221-1928-session-refresh-reliability",
+  "branch": "fix/session-refresh-reliability",
+  "verification": [
+    {
+      "command": "dotnet build src/DMFitness.sln",
+      "runnable": true,
+      "probe": "Build succeeded. 0 Warning(s) 0 Error(s)"
+    },
+    {
+      "command": "dotnet test src/DMFitness.sln",
+      "runnable": true,
+      "probe": "Run as three non-overlapping parts with --no-build: Passed: 72 (unit), Passed: 22 (integration, ExerciseCatalogApiTests and Persistence, 25 s), Passed: 82 (integration, the rest); Failed: 0 in each"
+    },
+    {
+      "command": "npm run build",
+      "runnable": false,
+      "probe": "'tsc' is not recognized as an internal or external command,"
+    },
+    {
+      "command": "npm run lint",
+      "runnable": false,
+      "probe": "'eslint' is not recognized as an internal or external command,"
+    },
+    {
+      "command": "npm test",
+      "runnable": false,
+      "probe": "'vitest' is not recognized as an internal or external command,"
+    },
+    {
+      "command": "npm run test:e2e",
+      "runnable": false,
+      "probe": "'playwright' is not recognized as an internal or external command,"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T1",
+      "status": "done",
+      "revisionRounds": 0,
+      "model": "opus",
+      "commit": "76c1abab820682b15eceb800cc4f96739568910e",
+      "startRef": "bb4fb86af085658c43e32590ab0201fa04705bab"
+    }
+  ],
+  "escalations": [
+    {
+      "id": "E1",
+      "question": "Where should the refresh fixes go, given that the backlog plans to replace this code with the DMAuth.AspNetCore package?",
+      "reason": "ambiguous",
+      "resolved": true,
+      "answer": "Fix it in DM Fitness now.",
+      "options": [
+        {
+          "summary": "Fix it in DM Fitness now",
+          "rationale": "One pull request gets the fix to production, and the tests stay useful as the check for the later move.",
+          "evidence": {
+            "kind": "repo",
+            "sources": [
+              ".sir/backlog.md",
+              "src/DMFitness.Web/Common/Authentication/SessionCookieEvents.cs"
+            ]
+          }
+        },
+        {
+          "summary": "Fix the package first, then adopt it here",
+          "rationale": "Nothing is written twice, but it needs a dm-auth session and a package release first.",
+          "evidence": {
+            "kind": "repo",
+            "sources": [
+              "../dm-auth/src/DMAuth.AspNetCore/Internal/DmAuthCookieEvents.cs"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "E2",
+      "taskId": "T1",
+      "question": "Which clock do the new time-dependent tests use? The better option adds a test-only package.",
+      "reason": "expensive-to-reverse",
+      "resolved": true,
+      "answer": "Microsoft's package: add Microsoft.Extensions.TimeProvider.Testing 10.11.1 to the integration test project only.",
+      "options": [
+        {
+          "summary": "Add Microsoft.Extensions.TimeProvider.Testing 10.11.1 to the integration test project only",
+          "rationale": "Microsoft's own test clock. It fires timers when the test advances time, is MIT licensed, and adds no further packages on net10.0. It never ships with the API.",
+          "evidence": {
+            "kind": "external",
+            "sources": [
+              "https://learn.microsoft.com/dotnet/core/extensions/timeprovider-testing",
+              "microsoft.extensions.timeprovider.testing.nuspec 10.11.1"
+            ]
+          }
+        },
+        {
+          "summary": "Hand-write a test clock in the integration test project",
+          "rationale": "Adds no dependency, but the project then maintains timer code that is easy to get subtly wrong.",
+          "evidence": {
+            "kind": "judgment"
+          }
+        }
+      ]
+    }
+  ],
+  "metrics": {
+    "userInteractions": 3,
+    "escalationsRaised": 2,
+    "reviewRounds": 0
+  }
+}

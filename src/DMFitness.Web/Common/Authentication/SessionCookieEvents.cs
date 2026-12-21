@@ -10,8 +10,8 @@ namespace DMFitness.Web.Common.Authentication;
 ///		They refresh the saved tokens when the access token has expired, end the session when the refresh fails,
 ///		and answer a challenge or a forbidden request with 401 or 403 ProblemDetails instead of a redirect (ADR-007).
 /// </summary>
-/// <param name="tokenClient">
-///		The client that redeems the refresh token.
+/// <param name="tokenRefresher">
+///		The refresher that redeems the refresh token once for every request that carries it.
 /// </param>
 /// <param name="problemDetailsService">
 ///		The service that writes the ProblemDetails body.
@@ -23,7 +23,7 @@ namespace DMFitness.Web.Common.Authentication;
 ///		The logger an ended session is written to.
 /// </param>
 public sealed class SessionCookieEvents(
-	DmAuthTokenClient tokenClient,
+	SharedTokenRefresher tokenRefresher,
 	IProblemDetailsService problemDetailsService,
 	TimeProvider timeProvider,
 	ILogger<SessionCookieEvents> logger)
@@ -40,7 +40,7 @@ public sealed class SessionCookieEvents(
 	private const string ExpiresAtName = "expires_at";
 
 	/// <summary>
-	///		Refreshes the saved tokens when the saved access token has expired.
+	///		Refreshes the saved tokens when the saved access token has expired, or when the session does not say when it expires.
 	///		On success the rotated tokens are saved and the cookie is reissued; on failure the principal is rejected and the cookie deleted.
 	/// </summary>
 	/// <param name="context">
@@ -50,18 +50,12 @@ public sealed class SessionCookieEvents(
 	{
 		var expiresAtValue = context.Properties.GetTokenValue(ExpiresAtName);
 
-		if (!DateTimeOffset.TryParse(
+		if (DateTimeOffset.TryParse(
 			expiresAtValue,
 			CultureInfo.InvariantCulture,
 			DateTimeStyles.RoundtripKind,
-			out var expiresAt))
-		{
-			return;
-		}
-
-		var now = timeProvider.GetUtcNow();
-
-		if (expiresAt > now)
+			out var expiresAt)
+			&& expiresAt > timeProvider.GetUtcNow())
 		{
 			return;
 		}
@@ -70,7 +64,7 @@ public sealed class SessionCookieEvents(
 
 		var refreshed = string.IsNullOrEmpty(refreshToken)
 			? null
-			: await tokenClient.RefreshAsync(
+			: await tokenRefresher.RefreshAsync(
 				refreshToken,
 				context.HttpContext.RequestAborted);
 
@@ -97,6 +91,13 @@ public sealed class SessionCookieEvents(
 			{
 				Name = RefreshTokenName,
 				Value = refreshed.RefreshToken ?? refreshToken!
+			},
+			new AuthenticationToken
+			{
+				Name = ExpiresAtName,
+				Value = refreshed.ExpiresAt.ToString(
+					"o",
+					CultureInfo.InvariantCulture)
 			}
 		];
 
@@ -121,20 +122,6 @@ public sealed class SessionCookieEvents(
 				{
 					Name = TokenTypeName,
 					Value = tokenType
-				});
-		}
-
-		if (refreshed.ExpiresIn is { } expiresIn)
-		{
-			tokens.Add(
-				new AuthenticationToken
-				{
-					Name = ExpiresAtName,
-					Value = now
-						.AddSeconds(expiresIn)
-						.ToString(
-							"o",
-							CultureInfo.InvariantCulture)
 				});
 		}
 

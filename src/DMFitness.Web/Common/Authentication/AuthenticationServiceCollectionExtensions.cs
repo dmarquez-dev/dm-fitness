@@ -60,7 +60,9 @@ public static class AuthenticationServiceCollectionExtensions
 			});
 
 		services.AddSingleton<DmAuthTokenClient>();
+		services.AddSingleton<SharedTokenRefresher>();
 		services.AddSingleton<SessionCookieEvents>();
+		services.AddSingleton<SignInEvents>();
 
 		services
 			.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -85,6 +87,7 @@ public static class AuthenticationServiceCollectionExtensions
 				options.GetClaimsFromUserInfoEndpoint = false;
 				options.MapInboundClaims = false;
 				options.TokenValidationParameters.NameClaimType = "name";
+				options.EventsType = typeof(SignInEvents);
 
 				options.Scope.Clear();
 				options.Scope.Add("openid");

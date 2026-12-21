@@ -1,0 +1,49 @@
+{
+  "id": "20261221-1928-session-refresh-reliability",
+  "name": "session-refresh-reliability",
+  "scope": "standard",
+  "branchType": "fix",
+  "status": "WRAPPED",
+  "brief": "Fix four sign-in defects in the DM Fitness API. Requests that find the same session's access token expired share one refresh, and the result is reused for 30 seconds, so returning to the Exercises tab no longer signs the user out. A session with a missing or unreadable expires_at is refreshed, and a refresh always stores one, assuming 5 minutes when DM Auth gives no lifetime. A cancelled or failed sign-in returns the browser to the client's home page instead of a 500, and is logged as a warning. Sign-out sends the client id and secret with the revocation, so DM Auth accepts it. The work is one backend task with integration tests, plus two corrections in docs/deployment.md. The client, the database and dm-auth are unchanged.",
+  "integration": "pr",
+  "started": "2026-12-21T19:28:26Z",
+  "ended": "2026-12-21T20:57:52Z",
+  "parent": null,
+  "children": [],
+  "runs": [
+    {
+      "cc": "8f0d14a9-eea0-430c-a004-16b803a1bccd",
+      "phase": "discuss",
+      "sir": "1.0.62",
+      "started": "2026-12-21T19:28:26Z",
+      "ended": "2026-12-21T19:33:15Z",
+      "outcome": "complete"
+    },
+    {
+      "cc": "1564afd7-a1d4-4438-bb42-a28792b6e3c0",
+      "phase": "spec",
+      "sir": "1.0.62",
+      "started": "2026-12-21T19:38:04Z",
+      "ended": "2026-12-21T19:53:15Z",
+      "outcome": "complete"
+    },
+    {
+      "cc": "dd5ae275-a2f8-4887-a4d0-55df49b844b4",
+      "phase": "implement",
+      "sir": "1.0.62",
+      "started": "2026-12-21T19:56:59Z",
+      "ended": "2026-12-21T20:18:27Z",
+      "outcome": "complete"
+    },
+    {
+      "cc": "ab2dd933-0642-44b9-992b-04f4dcd07159",
+      "phase": "review",
+      "sir": "1.0.62",
+      "started": "2026-12-21T20:20:14Z",
+      "ended": "2026-12-21T20:57:52Z",
+      "outcome": "complete"
+    }
+  ],
+  "metrics": { "userInteractions": 3, "escalationsRaised": 2, "reviewRounds": 0 },
+  "pushed": true
+}
