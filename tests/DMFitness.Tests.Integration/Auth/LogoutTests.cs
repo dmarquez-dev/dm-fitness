@@ -36,6 +36,36 @@ public class LogoutTests(
 	}
 
 	[Fact]
+	public async Task Logout_WithSession_SendsClientCredentialsWithTheRevocation()
+	{
+		// Arrange
+		var stub = new DmAuthStub();
+
+		await using var host = factory.WithDmAuthStub(stub);
+
+		using var browser = host.CreateBrowser();
+
+		using var round = await SignInFlow.SignInAsync(
+			browser,
+			stub);
+
+		// Act
+		using var response = await browser.SendAsync(
+			Logout(),
+			TestContext.Current.CancellationToken);
+
+		// Assert
+		stub.RevocationRequests.Should().ContainSingle()
+			.Which.Should().BeEquivalentTo(
+				new Dictionary<string, string>
+				{
+					["token"] = stub.RefreshToken,
+					["client_id"] = DmAuthStub.ClientId,
+					["client_secret"] = DmAuthStub.ClientSecret
+				});
+	}
+
+	[Fact]
 	public async Task Logout_WhenRevocationAnswersServerError_StillSignsOut()
 	{
 		// Arrange

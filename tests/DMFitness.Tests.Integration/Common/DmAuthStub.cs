@@ -56,6 +56,14 @@ public sealed class DmAuthStub
 
 	private readonly ConcurrentQueue<IReadOnlyDictionary<string, string>> _revocationRequests = new();
 
+	private readonly ConcurrentDictionary<string, bool> _redeemedRefreshTokens = new();
+
+	private readonly TaskCompletionSource _refreshReceived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+	private TaskCompletionSource? _refreshHold;
+
+	private int _successfulRefreshes;
+
 	/// <summary>
 	///		Gets the access token the code exchange issues.
 	/// </summary>
@@ -67,12 +75,14 @@ public sealed class DmAuthStub
 	public string RefreshToken { get; init; } = "sentinel-refresh-token-3f9d";
 
 	/// <summary>
-	///		Gets the access token a successful refresh issues.
+	///		Gets the access token the first successful refresh issues.
+	///		Each later one issues this value followed by its number, such as "-2".
 	/// </summary>
 	public string RotatedAccessToken { get; init; } = "rotated-access-token-3f9d";
 
 	/// <summary>
-	///		Gets the refresh token a successful refresh issues.
+	///		Gets the refresh token the first successful refresh issues.
+	///		Each later one issues this value followed by its number, such as "-2".
 	/// </summary>
 	public string RotatedRefreshToken { get; init; } = "rotated-refresh-token-3f9d";
 
@@ -97,9 +107,34 @@ public sealed class DmAuthStub
 	public string Email { get; init; } = "dana@example.test";
 
 	/// <summary>
-	///		Gets a value indicating whether a refresh token grant is answered with 400 invalid_grant.
+	///		Gets the expires_in a successful refresh answers with, serialised as the JSON type of its value, or null to leave the field out.
 	/// </summary>
-	public bool RefusesRefresh { get; init; }
+	public object? RefreshExpiresIn { get; init; } = 3600;
+
+	/// <summary>
+	///		Gets or sets a value indicating whether a refresh token grant is answered with 400 invalid_grant, without redeeming the token.
+	/// </summary>
+	public bool RefusesRefresh { get; set; }
+
+	/// <summary>
+	///		Gets or sets the exception a refresh token grant raises, without redeeming the token, or null when it is answered.
+	/// </summary>
+	public Exception? RefreshException { get; set; }
+
+	/// <summary>
+	///		Gets a task that completes when the first refresh token grant arrives.
+	/// </summary>
+	public Task RefreshReceived =>
+		_refreshReceived.Task;
+
+	/// <summary>
+	///		Gets the forms of the refresh token grants, in order.
+	/// </summary>
+	public IReadOnlyList<IReadOnlyDictionary<string, string>> RefreshRequests =>
+		[
+			.. _tokenRequests.Where(form =>
+				form.GetValueOrDefault("grant_type") == "refresh_token")
+		];
 
 	/// <summary>
 	///		Gets the status the revocation endpoint answers with.
@@ -155,6 +190,19 @@ public sealed class DmAuthStub
 	}
 
 	/// <summary>
+	///		Holds the response to every refresh token grant until <see cref="ReleaseRefreshes"/> is called.
+	///		A held grant is recorded, and its token redeemed, when it arrives.
+	/// </summary>
+	public void HoldRefreshes() =>
+		_refreshHold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+	/// <summary>
+	///		Releases the held responses.
+	/// </summary>
+	public void ReleaseRefreshes() =>
+		_refreshHold?.TrySetResult();
+
+	/// <summary>
 	///		Answers the token and revocation endpoints and refuses everything else.
 	/// </summary>
 	/// <param name="request">
@@ -192,7 +240,11 @@ public sealed class DmAuthStub
 		{
 			_tokenRequests.Enqueue(form);
 
-			return AnswerToken(form);
+			return form.GetValueOrDefault("grant_type") == "refresh_token"
+				? await AnswerRefreshAsync(
+					form,
+					cancellationToken)
+				: AnswerCode(form);
 		}
 
 		if (url == RevocationEndpoint)
@@ -211,7 +263,7 @@ public sealed class DmAuthStub
 	}
 
 	/// <summary>
-	///		Answers an authorization code or refresh token grant.
+	///		Answers an authorization code grant, and refuses any other grant.
 	/// </summary>
 	/// <param name="form">
 	///		The posted form.
@@ -219,46 +271,101 @@ public sealed class DmAuthStub
 	/// <returns>
 	///		The token response.
 	/// </returns>
-	private HttpResponseMessage AnswerToken(IReadOnlyDictionary<string, string> form)
+	private HttpResponseMessage AnswerCode(IReadOnlyDictionary<string, string> form)
 	{
-		var grantType = form.GetValueOrDefault("grant_type");
-
-		if (grantType == "authorization_code")
+		if (form.GetValueOrDefault("grant_type") != "authorization_code")
 		{
-			IssuedIdToken = CreateIdToken();
-
-			return Json(
-				HttpStatusCode.OK,
-				new Dictionary<string, object>
-				{
-					["access_token"] = AccessToken,
-					["token_type"] = "Bearer",
-					["expires_in"] = ExpiresIn,
-					["refresh_token"] = RefreshToken,
-					["id_token"] = IssuedIdToken
-				});
+			return InvalidGrant();
 		}
 
-		if (grantType == "refresh_token" && !RefusesRefresh)
+		IssuedIdToken = CreateIdToken();
+
+		return Json(
+			HttpStatusCode.OK,
+			new Dictionary<string, object>
+			{
+				["access_token"] = AccessToken,
+				["token_type"] = "Bearer",
+				["expires_in"] = ExpiresIn,
+				["refresh_token"] = RefreshToken,
+				["id_token"] = IssuedIdToken
+			});
+	}
+
+	/// <summary>
+	///		Answers a refresh token grant. A refresh token is redeemed once: like DM Auth, the stub refuses it from then on.
+	/// </summary>
+	/// <param name="form">
+	///		The posted form.
+	/// </param>
+	/// <param name="cancellationToken">
+	///		Token used to cancel the operation.
+	/// </param>
+	/// <returns>
+	///		The token response.
+	/// </returns>
+	private async Task<HttpResponseMessage> AnswerRefreshAsync(
+		IReadOnlyDictionary<string, string> form,
+		CancellationToken cancellationToken)
+	{
+		_refreshReceived.TrySetResult();
+
+		if (RefreshException is not null)
 		{
-			return Json(
-				HttpStatusCode.OK,
-				new Dictionary<string, object>
-				{
-					["access_token"] = RotatedAccessToken,
-					["token_type"] = "Bearer",
-					["expires_in"] = 3600,
-					["refresh_token"] = RotatedRefreshToken
-				});
+			throw RefreshException;
+		}
+
+		var isGranted = !RefusesRefresh
+			&& _redeemedRefreshTokens.TryAdd(
+				form.GetValueOrDefault("refresh_token") ?? string.Empty,
+				true);
+
+		if (_refreshHold is not null)
+		{
+			await _refreshHold.Task.WaitAsync(cancellationToken);
+		}
+
+		if (!isGranted)
+		{
+			return InvalidGrant();
+		}
+
+		var number = Interlocked.Increment(ref _successfulRefreshes);
+
+		var suffix = number == 1
+			? string.Empty
+			: $"-{number}";
+
+		var body = new Dictionary<string, object>
+		{
+			["access_token"] = RotatedAccessToken + suffix,
+			["token_type"] = "Bearer",
+			["refresh_token"] = RotatedRefreshToken + suffix
+		};
+
+		if (RefreshExpiresIn is not null)
+		{
+			body["expires_in"] = RefreshExpiresIn;
 		}
 
 		return Json(
+			HttpStatusCode.OK,
+			body);
+	}
+
+	/// <summary>
+	///		Creates the 400 invalid_grant response of a refused grant.
+	/// </summary>
+	/// <returns>
+	///		The response.
+	/// </returns>
+	private static HttpResponseMessage InvalidGrant() =>
+		Json(
 			HttpStatusCode.BadRequest,
 			new Dictionary<string, object>
 			{
 				["error"] = "invalid_grant"
 			});
-	}
 
 	/// <summary>
 	///		Creates an ID token signed by the key the static configuration trusts, carrying the challenge's nonce.

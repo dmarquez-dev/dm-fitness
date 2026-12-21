@@ -16,18 +16,25 @@ namespace DMFitness.Web.Common.Authentication;
 /// <param name="openIdConnectOptions">
 ///		The OpenID Connect handler's options, which hold the client credentials and the configuration manager.
 /// </param>
+/// <param name="timeProvider">
+///		The clock the expiry of refreshed tokens is computed with.
+/// </param>
 /// <param name="logger">
 ///		The logger failed calls are written to.
 /// </param>
 public sealed class DmAuthTokenClient(
 	IHttpClientFactory httpClientFactory,
 	IOptionsMonitor<OpenIdConnectOptions> openIdConnectOptions,
+	TimeProvider timeProvider,
 	ILogger<DmAuthTokenClient> logger)
 {
 	/// <summary>
 	///		The name of the HTTP client every call to DM Auth goes through.
 	/// </summary>
 	public const string HttpClientName = "DmAuth";
+
+	// Shorter than DM Auth's own default of 15 minutes, so a wrong guess costs one extra refresh and not a request with an expired token.
+	private static readonly TimeSpan DefaultAccessTokenLifetime = TimeSpan.FromMinutes(5);
 
 	/// <summary>
 	///		Redeems a refresh token at the token endpoint, authenticating the client with client_secret_post.
@@ -99,7 +106,7 @@ public sealed class DmAuthTokenClient(
 	}
 
 	/// <summary>
-	///		Asks the revocation endpoint (RFC 7009) to revoke a refresh token, sent as the form field "token".
+	///		Asks the revocation endpoint (RFC 7009) to revoke a refresh token, sent as the form field "token", authenticating the client with client_secret_post.
 	///		A refused or failed revocation is logged and does not throw, because sign-out must complete without it.
 	///		Only the caller's own cancellation propagates.
 	/// </summary>
@@ -135,7 +142,9 @@ public sealed class DmAuthTokenClient(
 
 			using var content = new FormUrlEncodedContent(new Dictionary<string, string>
 			{
-				["token"] = refreshToken
+				["token"] = refreshToken,
+				["client_id"] = options.ClientId ?? string.Empty,
+				["client_secret"] = options.ClientSecret ?? string.Empty
 			});
 
 			var client = httpClientFactory.CreateClient(HttpClientName);
@@ -216,6 +225,7 @@ public sealed class DmAuthTokenClient(
 
 	/// <summary>
 	///		Reads the token response body.
+	///		An expires_in that is absent or not an integer counts as <see cref="DefaultAccessTokenLifetime"/>, so the session always has an expiry and keeps refreshing.
 	/// </summary>
 	/// <param name="root">
 	///		The JSON object DM Auth returned.
@@ -223,7 +233,7 @@ public sealed class DmAuthTokenClient(
 	/// <returns>
 	///		The tokens, or null when the body carries no access token.
 	/// </returns>
-	private static RefreshedTokens? ReadTokens(JsonElement root)
+	private RefreshedTokens? ReadTokens(JsonElement root)
 	{
 		var accessToken = ReadString(
 			root,
@@ -234,13 +244,13 @@ public sealed class DmAuthTokenClient(
 			return null;
 		}
 
-		int? expiresIn = root.TryGetProperty(
+		var lifetime = root.TryGetProperty(
 			"expires_in",
 			out var expiresInElement)
 			&& expiresInElement.ValueKind == JsonValueKind.Number
 			&& expiresInElement.TryGetInt32(out var seconds)
-				? seconds
-				: null;
+				? TimeSpan.FromSeconds(seconds)
+				: DefaultAccessTokenLifetime;
 
 		return new RefreshedTokens(
 			accessToken,
@@ -250,7 +260,7 @@ public sealed class DmAuthTokenClient(
 			ReadString(
 				root,
 				"id_token"),
-			expiresIn);
+			timeProvider.GetUtcNow() + lifetime);
 	}
 
 	/// <summary>

@@ -29,7 +29,7 @@ Conventions:
 11. [Post-deploy checks](#11-post-deploy-checks)
 12. [Operation](#12-operation)
 13. [What sharing the VM means for trust](#13-what-sharing-the-vm-means-for-trust)
-14. [Known gap at sign-out](#14-known-gap-at-sign-out)
+14. [What sign-out ends](#14-what-sign-out-ends)
 
 ## 1. What gets deployed
 
@@ -646,7 +646,7 @@ If sign-in fails:
 | `HTTP Error 500.30` from the API | The API did not start, most often because a setting or a vault secret is missing. On the VM, open Event Viewer, **Windows Logs**, **Application**, and read the entries from `IIS AspNetCore Module V2`. The error names the setting. See steps 4.3 and 6. |
 | `Bad Request` from the API on every address | The host name is not the one in `AllowedHosts`. Run step 4.2 again. |
 | DM Auth refuses the request before you sign in | The client id or the redirect URI is wrong. Compare steps 5 and 6. |
-| DM Auth accepts you, then the API shows an error | Most often the client secret is wrong. Follow [step 12.7](#127-change-a-vault-secret). |
+| DM Auth accepts you, then you are back on DM Fitness, signed out, with no error page | Most often the client secret is wrong. Follow [step 12.7](#127-change-a-vault-secret). |
 | Sign-in answers `500` at once | The API cannot use the key `dataprotection`. Run step 4.2 again, which restores the role. |
 
 The API's errors are in Application Insights: in the Azure portal, open `appi-dmfitness`, **Logs**, and
@@ -975,15 +975,12 @@ So protect every account that can merge here or in DM Auth's repository as you w
 administrator account. Required reviewers (step 9.1) add one more barrier. Separate VMs would remove the
 problem, at the cost of a second VM.
 
-## 14. Known gap at sign-out
+## 14. What sign-out ends
 
 **Sign out** ends the DM Fitness session: the cookie is deleted, and the browser has to sign in again.
-The API then asks DM Auth to revoke the refresh token, and **DM Auth refuses**. It requires the client's
-id and secret for that request, and DM Fitness does not send them yet. The API logs a warning that
-starts with `Token revocation at`, and the sign-out still succeeds.
-
-Until this is fixed, the refresh token stays valid in DM Auth until it expires. It was stored only in
-the encrypted cookie, and it cannot be used without the client secret.
+The API then asks DM Auth to revoke the refresh token, and sends DM Fitness's client id and secret with
+the request, which DM Auth requires. If the revocation fails, the API logs a warning that starts with
+`Token revocation at`, and the sign-out still succeeds.
 
 Signing out of DM Fitness does not sign you out of DM Auth. The next **Sign in** can therefore succeed
 without asking for your password.

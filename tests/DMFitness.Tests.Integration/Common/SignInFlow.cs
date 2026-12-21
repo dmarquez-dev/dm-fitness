@@ -104,29 +104,68 @@ public static class SignInFlow
 	/// <returns>
 	///		The response, which the caller disposes.
 	/// </returns>
-	public static async Task<HttpResponseMessage> GetWithCookiesOfAsync(
+	public static Task<HttpResponseMessage> GetWithCookiesOfAsync(
 		HttpClient client,
 		string path,
-		HttpResponseMessage cookieSource)
-	{
-		var cookies = SetCookies(cookieSource)
-			.Select(cookie =>
-				cookie.Split(';')[0]);
+		HttpResponseMessage cookieSource) =>
+			GetWithCookiesAsync(
+				client,
+				path,
+				CookieHeader(cookieSource),
+				TestContext.Current.CancellationToken);
 
+	/// <summary>
+	///		Sends GET <paramref name="path"/> with a given Cookie header.
+	/// </summary>
+	/// <param name="client">
+	///		A client that keeps no cookies of its own.
+	/// </param>
+	/// <param name="path">
+	///		The path and query to request.
+	/// </param>
+	/// <param name="cookieHeader">
+	///		The value of the Cookie header.
+	/// </param>
+	/// <param name="cancellationToken">
+	///		Token whose cancellation aborts the request.
+	/// </param>
+	/// <returns>
+	///		The response, which the caller disposes.
+	/// </returns>
+	public static async Task<HttpResponseMessage> GetWithCookiesAsync(
+		HttpClient client,
+		string path,
+		string cookieHeader,
+		CancellationToken cancellationToken)
+	{
 		using var request = new HttpRequestMessage(
 			HttpMethod.Get,
 			path);
 
 		request.Headers.Add(
 			"Cookie",
-			string.Join(
-				"; ",
-				cookies));
+			cookieHeader);
 
 		return await client.SendAsync(
 			request,
-			TestContext.Current.CancellationToken);
+			cancellationToken);
 	}
+
+	/// <summary>
+	///		Returns the Cookie header that sends back every cookie a response set, whatever their attributes.
+	/// </summary>
+	/// <param name="cookieSource">
+	///		The response that set the cookies.
+	/// </param>
+	/// <returns>
+	///		The value of the Cookie header.
+	/// </returns>
+	public static string CookieHeader(HttpResponseMessage cookieSource) =>
+		string.Join(
+			"; ",
+			SetCookies(cookieSource)
+				.Select(cookie =>
+					cookie.Split(';')[0]));
 
 	/// <summary>
 	///		Returns the attributes of a Set-Cookie value, lower-cased, without the name and value, so an attribute check cannot match the encrypted value.

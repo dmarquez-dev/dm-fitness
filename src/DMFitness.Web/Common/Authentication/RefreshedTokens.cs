@@ -12,11 +12,11 @@ namespace DMFitness.Web.Common.Authentication;
 /// <param name="IdToken">
 ///		The new ID token, or null when the response carried none.
 /// </param>
-/// <param name="ExpiresIn">
-///		The access token's lifetime in seconds, or null when the response carried none.
+/// <param name="ExpiresAt">
+///		When the access token expires, fixed when the response was read so that every request that shares these tokens saves the same time.
 /// </param>
 public sealed record RefreshedTokens(
 	string AccessToken,
 	string? RefreshToken,
 	string? IdToken,
-	int? ExpiresIn);
+	DateTimeOffset ExpiresAt);

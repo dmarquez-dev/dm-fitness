@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace DMFitness.Tests.Integration.Common;
 
@@ -64,6 +65,52 @@ public static class WebApplicationFactoryExtensions
 						.AddHttpClient(DmAuthTokenClient.HttpClientName)
 						.ConfigurePrimaryHttpMessageHandler(() =>
 							stub)));
+
+	/// <summary>
+	///		Derives a host whose clock is <paramref name="timeProvider"/>.
+	///		Start a fake clock at the real current time: the cookies and the ID token of a sign-in are also checked against the real clock.
+	/// </summary>
+	/// <param name="factory">
+	///		The factory to derive from.
+	/// </param>
+	/// <param name="timeProvider">
+	///		The clock that replaces the registered one.
+	/// </param>
+	/// <returns>
+	///		The derived factory, which the caller disposes.
+	/// </returns>
+	public static WebApplicationFactory<Program> WithTimeProvider(
+		this WebApplicationFactory<Program> factory,
+		TimeProvider timeProvider) =>
+			factory.WithWebHostBuilder(builder =>
+				builder.ConfigureTestServices(services =>
+				{
+					services.RemoveAll<TimeProvider>();
+					services.AddSingleton(timeProvider);
+				}));
+
+	/// <summary>
+	///		Derives a host that also writes every log entry, from every category and at every level from Trace up, to <paramref name="recorder"/>.
+	/// </summary>
+	/// <param name="factory">
+	///		The factory to derive from.
+	/// </param>
+	/// <param name="recorder">
+	///		The recorder the entries are written to.
+	/// </param>
+	/// <returns>
+	///		The derived factory, which the caller disposes.
+	/// </returns>
+	public static WebApplicationFactory<Program> WithLogRecorder(
+		this WebApplicationFactory<Program> factory,
+		LogRecorder recorder) =>
+			factory.WithWebHostBuilder(builder =>
+				builder.ConfigureLogging(logging =>
+					logging
+						.AddProvider(recorder)
+						.AddFilter<LogRecorder>(
+							null,
+							LogLevel.Trace)));
 
 	/// <summary>
 	///		Derives a host that runs in <paramref name="environmentName"/>.
