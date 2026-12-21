@@ -534,7 +534,7 @@ All seven jobs must pass:
 |---|---|
 | `API checks` | Builds the solution and runs its tests against SQL Server |
 | `Client checks` | Lints, builds and tests the client |
-| `Compute the version` | Works out the version, such as `0.1.<commit count>+<short sha>` |
+| `Compute the version` | Works out the version, such as `0.1.<first-parent commit count>+<short sha>` |
 | `Package the API` | Publishes the API, and builds and tests the migration bundle |
 | `Deploy the API to vm-shared` | Applies the migrations, seeds the catalog and replaces the API's files |
 | `Package the SPA` | Builds the client for the API address in `infra/dmfitness.bicepparam` |
@@ -572,7 +572,7 @@ curl.exe -s https://api.dmfitness.dev/health/ready
 Expected:
 
 ```text
-{"version":"0.1.<commit count>+<short sha>"}
+{"version":"0.1.<first-parent commit count>+<short sha>"}
 {"status":"Healthy","checks":[{"name":"database","status":"Healthy"}]}
 ```
 
@@ -691,8 +691,17 @@ deploy that is still waiting for an earlier one can be replaced by a newer one.
 
 To deploy `main` again without a change, use the commands of step 10.
 
-The version is `<major.minor>.<commit count>+<short sha>`. `<major.minor>` is
+The version is `<major.minor>.<first-parent commit count>+<short sha>`. `<major.minor>` is
 `DmFitnessMajorMinorVersion` in `Directory.Build.props`. Change it in a pull request.
+
+The first-parent commit count of the deployed commit counts only the commits made directly on `main`. A
+merged pull request adds one, however many commits it holds, so a plain commit count is higher. Print
+the first-parent count with the short sha from the version:
+
+```powershell
+git fetch origin
+git rev-list --count --first-parent <short sha>
+```
 
 ### 12.2 Read a failed deploy
 
