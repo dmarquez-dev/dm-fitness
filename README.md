@@ -123,7 +123,7 @@ Two jobs run every time. A pull request needs both to pass:
 The other five jobs run only on `main`:
 
 - **Compute the version** works out the build's version from `DmFitnessMajorMinorVersion` in
-  `Directory.Build.props`, the number of commits on `main` and the commit's sha.
+  `Directory.Build.props`, the first-parent commit count of `main` and the commit's sha.
 - **Package the API** publishes the API with that version and builds the migration bundle, which
   applies the migrations and the seed. It tests the bundle on an empty database.
 - **Deploy the API to vm-shared** runs the bundle on the production server and replaces the API's

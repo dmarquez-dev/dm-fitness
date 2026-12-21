@@ -49,12 +49,12 @@ from its first row, and every pull request is checked before it merges.
 **Outcome:** on a phone, a signed-in user logs strength, bodyweight and cardio workouts, sees their
 history, and plans programs that a workout starts from, in a live deployment.
 
-**Status:** In progress. Feature 1 is done.
+**Status:** In progress. Features 1 and 10 are done.
 
 Deployment, feature 10, was moved ahead of the remaining MVP features, so that each of them reaches
-production as it merges. It keeps its number in the list. The templates, the CI/CD workflow and the
-[runbook](deployment.md) are written, but the first production deployment has not happened yet. v1 is
-still all of this milestone: deploying early does not make v1 smaller.
+production as it merges. It keeps its number in the list. DM Fitness has been live since 2026-12-21,
+and every merge to `main` deploys through the CI/CD workflow. The [runbook](deployment.md) covers
+operation. v1 is still all of this milestone: deploying early does not make v1 smaller.
 
 1. Exercise catalog, seeded from free-exercise-db's data fields as recommended below.
 2. User-defined custom exercises, alongside the seeded catalog.

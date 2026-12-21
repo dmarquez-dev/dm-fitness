@@ -1,0 +1,124 @@
+{
+  "id": "20261219-0511-first-production-deployment",
+  "name": "first-production-deployment",
+  "scope": "small",
+  "branchType": "docs",
+  "status": "WRAPPED",
+  "integration": "pr",
+  "started": "2026-12-19T05:11:45Z",
+  "ended": "2026-12-21T19:06:11Z",
+  "pushed": true,
+  "parent": null,
+  "children": [],
+  "criteria": [
+    "C1: A CI/CD run on main has all seven jobs green, the log of Package the API prints `[OK] test-migration-bundle`, and the last number of the version it computes equals `git rev-list --count --first-parent` of the deployed commit and is not 1.",
+    "C2: bootstrap-dmfitness succeeds with exit code 0, its log on the VM ends in `[OK] bootstrap-dmfitness`, the app pool DMFitnessApi has exactly the five variables of docs/deployment.md step 12.6, and the database user `IIS APPPOOL\\DMFitnessApi` is in db_datareader and db_datawriter only.",
+    "C3: The commands of docs/deployment.md steps 11.1 to 11.3 print what those steps expect: version and health, security headers, redirects and client routes.",
+    "C4: In a browser, the sign-in round trip of docs/deployment.md step 11.4 works, and Exercises reads `876 exercises`.",
+    "C5: In docs/deployment.md step 11.5, the database holds 876 exercises, one history row for each migration in the repository, and at least one Data Protection key, every one reading `encrypted`.",
+    "C6: After a second bootstrap with the same parameters, both https bindings are still there and the API site has one `DMFitness HTTP to HTTPS` rule.",
+    "C7: DM Auth still signs the user in after each bootstrap and after the deploy.",
+    "C8: docs/roadmap.md no longer says that the first production deployment has not happened, and says that DM Fitness is live and that each merge to main deploys. Milestone 3 still reads as in progress, its status line lists features 1 and 10 as done, and no file outside .sir/ changes but docs/roadmap.md, docs/deployment.md and README.md.",
+    "C9: The backlog row that begins `Make the first production deployment` is removed, and each live check that failed has a row of its own.",
+    "C10: docs/deployment.md no longer lets a reader take the version's last number for a plain commit count: step 12.1 defines it as the first-parent commit count of the deployed commit and gives the command that prints it, and steps 10 and 11.1 use the same term. Nothing else in the file changes.",
+    "C11: README.md describes the version's last number as the first-parent commit count, in agreement with docs/deployment.md step 12.1, and nothing else in the file changes."
+  ],
+  "escalations": [
+    {
+      "id": "E1",
+      "question": "Who runs the Azure and GitHub commands of the first production deployment (runbook steps 4, 9 and 10)?",
+      "reason": "expensive-to-reverse",
+      "resolved": true,
+      "answer": "Claude runs the Azure and GitHub commands, shows the what-if preview, and creates nothing until the user says yes. The user does the VM, DM Auth, vault secret and DNS steps.",
+      "options": [
+        {
+          "summary": "Claude runs the az and gh commands from this machine, and stops for a yes after the what-if preview, before anything is created",
+          "rationale": "The Azure CLI and GitHub CLI are already signed in here, and the results land in this session as evidence. The user keeps every step that needs the VM, a browser or a secret value.",
+          "evidence": { "kind": "repo", "sources": ["docs/deployment.md"] }
+        },
+        {
+          "summary": "The user runs every command, and Claude only reads the results",
+          "rationale": "Claude changes nothing in Azure or GitHub settings, at the cost of more copying back and forth.",
+          "evidence": { "kind": "judgment" }
+        }
+      ]
+    },
+    {
+      "id": "E2",
+      "taskId": "T1",
+      "question": "The runbook says the version ends in the commit count, but the workflow counts first-parent commits. Fix the wording in this pull request, which changes a file C8 said would not change?",
+      "reason": "expensive-to-reverse",
+      "resolved": true,
+      "answer": "Fix it now, asked as the Gate 3 disposition of the finding.",
+      "options": [
+        {
+          "summary": "Fix it now, in the same pull request, with a short re-review",
+          "rationale": "The wording already misled this session, and three lines are too small for a session of their own.",
+          "evidence": { "kind": "repo", "sources": ["docs/deployment.md", ".github/workflows/ci-cd.yml"] }
+        },
+        {
+          "summary": "Carry it to the backlog",
+          "rationale": "Leaves the runbook as it is until a later session.",
+          "evidence": { "kind": "judgment" }
+        },
+        {
+          "summary": "Drop it",
+          "rationale": "Step 11.1 already compares the version with the run's log, which is correct.",
+          "evidence": { "kind": "repo", "sources": ["docs/deployment.md"] }
+        }
+      ]
+    },
+    {
+      "id": "E3",
+      "taskId": "T1",
+      "question": "README.md says the version uses the number of commits on main, the same error as the runbook had. Fix it in this pull request, which widens C8 again?",
+      "reason": "expensive-to-reverse",
+      "resolved": true,
+      "answer": "Fix it now, asked as the Gate 3 disposition of the re-review's finding.",
+      "options": [
+        {
+          "summary": "Fix it now, in the same pull request, with a quick re-review",
+          "rationale": "One sentence, and it would otherwise contradict the runbook this pull request corrects.",
+          "evidence": { "kind": "repo", "sources": ["README.md", ".github/workflows/ci-cd.yml"] }
+        },
+        {
+          "summary": "Carry it to the backlog",
+          "rationale": "Leaves the README as it is until a later session.",
+          "evidence": { "kind": "judgment" }
+        },
+        {
+          "summary": "Drop it",
+          "rationale": "The runbook holds the correct definition.",
+          "evidence": { "kind": "repo", "sources": ["docs/deployment.md"] }
+        }
+      ]
+    }
+  ],
+  "amendments": [
+    {
+      "id": "A1",
+      "escalation": "E2",
+      "criterion": "C8",
+      "before": "and no other file outside .sir/ changes.",
+      "after": "and no file outside .sir/ changes but docs/roadmap.md and docs/deployment.md."
+    },
+    {
+      "id": "A2",
+      "escalation": "E3",
+      "criterion": "C8",
+      "before": "and no file outside .sir/ changes but docs/roadmap.md and docs/deployment.md.",
+      "after": "and no file outside .sir/ changes but docs/roadmap.md, docs/deployment.md and README.md."
+    }
+  ],
+  "runs": [
+    {
+      "cc": "d5f281a5-0827-418c-a66b-c42936716615",
+      "phase": "small",
+      "sir": "1.0.62",
+      "started": "2026-12-19T05:11:45Z",
+      "ended": "2026-12-21T19:06:11Z",
+      "outcome": "complete"
+    }
+  ],
+  "metrics": { "userInteractions": 6, "escalationsRaised": 3, "reviewRounds": 2 }
+}
