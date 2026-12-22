@@ -980,7 +980,7 @@ problem, at the cost of a second VM.
 **Sign out** ends the DM Fitness session: the cookie is deleted, and the browser has to sign in again.
 The API then asks DM Auth to revoke the refresh token, and sends DM Fitness's client id and secret with
 the request, which DM Auth requires. If the revocation fails, the API logs a warning that starts with
-`Token revocation at`, and the sign-out still succeeds.
+`DM Auth token revocation`, and the sign-out still succeeds.
 
 Signing out of DM Fitness does not sign you out of DM Auth. The next **Sign in** can therefore succeed
 without asking for your password.
