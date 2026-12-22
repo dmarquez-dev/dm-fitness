@@ -42,9 +42,8 @@ public class CallbackTests(
 	[Theory]
 	[InlineData("http://evil.example/account")]
 	[InlineData("//evil.example/account")]
-	[InlineData("/account")]
 	[InlineData("javascript:alert(1)")]
-	public async Task Callback_WithReturnUrlOffClientOrigin_RedirectsToFirstClientOriginRoot(string returnUrl)
+	public async Task Callback_WithReturnUrlOffClientOrigin_RedirectsToApiRoot(string returnUrl)
 	{
 		// Arrange
 		var stub = new DmAuthStub();
@@ -61,7 +60,28 @@ public class CallbackTests(
 
 		// Assert
 		round.Callback.StatusCode.Should().Be(HttpStatusCode.Redirect);
-		round.Callback.Headers.Location!.OriginalString.Should().Be("http://localhost:5173/");
+		round.Callback.Headers.Location!.OriginalString.Should().Be("/");
+	}
+
+	[Fact]
+	public async Task Callback_WithLocalReturnUrl_RedirectsToThatPathOnTheApi()
+	{
+		// Arrange
+		var stub = new DmAuthStub();
+
+		await using var host = factory.WithDmAuthStub(stub);
+
+		using var browser = host.CreateBrowser();
+
+		// Act
+		using var round = await SignInFlow.SignInAsync(
+			browser,
+			stub,
+			"/account");
+
+		// Assert
+		round.Callback.StatusCode.Should().Be(HttpStatusCode.Redirect);
+		round.Callback.Headers.Location!.OriginalString.Should().Be("/account");
 	}
 
 	[Fact]

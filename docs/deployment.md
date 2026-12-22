@@ -644,6 +644,7 @@ If sign-in fails:
 | What you see | Cause and fix |
 |---|---|
 | `HTTP Error 500.30` from the API | The API did not start, most often because a setting or a vault secret is missing. On the VM, open Event Viewer, **Windows Logs**, **Application**, and read the entries from `IIS AspNetCore Module V2`. The error names the setting. See steps 4.3 and 6. |
+| `HTTP Error 500.30`, and the error says `AllowedReturnOrigins has an invalid entry at index 0` | `Cors__AllowedOrigins__0` ends in `/`, so the API does not start. The error names `AllowedReturnOrigins`, which the API sets from it, not the variable. Remove the trailing slash. See step 12.6. |
 | `Bad Request` from the API on every address | The host name is not the one in `AllowedHosts`. Run step 4.2 again. |
 | DM Auth refuses the request before you sign in | The client id or the redirect URI is wrong. Compare steps 5 and 6. |
 | DM Auth accepts you, then you are back on DM Fitness, signed out, with no error page | Most often the client secret is wrong. Follow [step 12.7](#127-change-a-vault-secret). |
@@ -836,7 +837,7 @@ The API's settings that are not secret are environment variables of the app pool
 | `KeyVault__Uri` | The output `keyVaultUri` |
 | `KeyVault__DataProtectionKeyId` | The output `dataProtectionKeyId` |
 | `Authentication__DmAuth__Authority` | `dmAuthAuthority` in `infra/dmfitness.bicepparam` |
-| `Cors__AllowedOrigins__0` | `https://` and `spaHostName` |
+| `Cors__AllowedOrigins__0` | `https://` and `spaHostName`, with no trailing slash |
 | `AllowedHosts` | `apiHostName` |
 
 **Each bootstrap resets these five variables and removes any other variable on that pool.** To keep a new

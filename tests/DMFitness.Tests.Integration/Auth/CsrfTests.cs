@@ -45,7 +45,76 @@ public class CsrfTests(
 	}
 
 	[Fact]
-	public async Task Logout_WithSessionAndCsrfHeaderZero_ReturnsBadRequest()
+	public async Task Logout_WithSessionAndLowercaseRequestedWithValue_ReturnsBadRequestProblem()
+	{
+		// Arrange
+		var stub = new DmAuthStub();
+
+		await using var host = factory.WithDmAuthStub(stub);
+
+		using var browser = host.CreateBrowser();
+
+		using var round = await SignInFlow.SignInAsync(
+			browser,
+			stub);
+
+		using var request = new HttpRequestMessage(
+			HttpMethod.Post,
+			"/api/auth/logout");
+
+		request.Headers.Add(
+			"X-Requested-With",
+			"xmlhttprequest");
+
+		// Act
+		using var response = await browser.SendAsync(
+			request,
+			TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+		response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+		stub.RevocationRequests.Should().BeEmpty();
+	}
+
+	[Fact]
+	public async Task Logout_WithSessionAndTwoRequestedWithValues_ReturnsBadRequestProblem()
+	{
+		// Arrange
+		var stub = new DmAuthStub();
+
+		await using var host = factory.WithDmAuthStub(stub);
+
+		using var browser = host.CreateBrowser();
+
+		using var round = await SignInFlow.SignInAsync(
+			browser,
+			stub);
+
+		using var request = new HttpRequestMessage(
+			HttpMethod.Post,
+			"/api/auth/logout");
+
+		request.Headers.Add(
+			"X-Requested-With",
+			[
+				"XMLHttpRequest",
+				"XMLHttpRequest"
+			]);
+
+		// Act
+		using var response = await browser.SendAsync(
+			request,
+			TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+		response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+		stub.RevocationRequests.Should().BeEmpty();
+	}
+
+	[Fact]
+	public async Task Logout_WithSessionAndOnlyTheRetiredCsrfHeader_ReturnsBadRequestProblem()
 	{
 		// Arrange
 		var stub = new DmAuthStub();
@@ -64,7 +133,7 @@ public class CsrfTests(
 
 		request.Headers.Add(
 			"X-CSRF",
-			"0");
+			"1");
 
 		// Act
 		using var response = await browser.SendAsync(
@@ -73,6 +142,7 @@ public class CsrfTests(
 
 		// Assert
 		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+		response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
 		stub.RevocationRequests.Should().BeEmpty();
 	}
 }

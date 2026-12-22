@@ -21,7 +21,7 @@ afterEach(() => {
 })
 
 describe('apiClient', () => {
-  it('sends a GET with credentials included and no X-CSRF header', async () => {
+  it('sends a GET with credentials included and no X-Requested-With header', async () => {
     const fetchMock = stubFetch(
       () => new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
     )
@@ -32,10 +32,10 @@ describe('apiClient', () => {
     expect(url).toBe('http://localhost:5080/api/things')
     expect(init.method).toBe('GET')
     expect(init.credentials).toBe('include')
-    expect(headers.has('X-CSRF')).toBe(false)
+    expect(headers.has('X-Requested-With')).toBe(false)
   })
 
-  it('sends a POST with a body with credentials included, X-CSRF 1 and a JSON content type', async () => {
+  it('sends a POST with a body with credentials included, X-Requested-With XMLHttpRequest and a JSON content type', async () => {
     const fetchMock = stubFetch(noContent)
 
     await apiClient.post('/api/things', { name: 'a' })
@@ -43,12 +43,12 @@ describe('apiClient', () => {
     const { init, headers } = onlyCall(fetchMock)
     expect(init.method).toBe('POST')
     expect(init.credentials).toBe('include')
-    expect(headers.get('X-CSRF')).toBe('1')
+    expect(headers.get('X-Requested-With')).toBe('XMLHttpRequest')
     expect(headers.get('Content-Type')).toBe('application/json')
     expect(init.body).toBe(JSON.stringify({ name: 'a' }))
   })
 
-  it('sends a PATCH with credentials included and X-CSRF 1', async () => {
+  it('sends a PATCH with credentials included and X-Requested-With XMLHttpRequest', async () => {
     const fetchMock = stubFetch(noContent)
 
     await apiClient.patch('/api/things/1', { name: 'b' })
@@ -56,10 +56,10 @@ describe('apiClient', () => {
     const { init, headers } = onlyCall(fetchMock)
     expect(init.method).toBe('PATCH')
     expect(init.credentials).toBe('include')
-    expect(headers.get('X-CSRF')).toBe('1')
+    expect(headers.get('X-Requested-With')).toBe('XMLHttpRequest')
   })
 
-  it('sends a DELETE with credentials included and X-CSRF 1', async () => {
+  it('sends a DELETE with credentials included and X-Requested-With XMLHttpRequest', async () => {
     const fetchMock = stubFetch(noContent)
 
     await apiClient.delete('/api/things/1')
@@ -67,7 +67,7 @@ describe('apiClient', () => {
     const { init, headers } = onlyCall(fetchMock)
     expect(init.method).toBe('DELETE')
     expect(init.credentials).toBe('include')
-    expect(headers.get('X-CSRF')).toBe('1')
+    expect(headers.get('X-Requested-With')).toBe('XMLHttpRequest')
   })
 
   it('throws an ApiError with the ProblemDetails body on a non-2xx response', async () => {

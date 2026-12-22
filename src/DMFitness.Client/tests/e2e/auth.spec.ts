@@ -88,7 +88,7 @@ test.describe('sign in', () => {
 })
 
 test.describe('sign out', () => {
-  test('shows the signed-in user, signs out with X-CSRF and then offers Sign in', async ({ page }) => {
+  test('shows the signed-in user, signs out with X-Requested-With and then offers Sign in', async ({ page }) => {
     await stubSignedIn(page, user)
     await stubLogout(page)
     await stubHealth(page)
@@ -102,7 +102,7 @@ test.describe('sign out', () => {
     )
     await signOutButton(page).click()
 
-    expect((await (await logout).allHeaders())['x-csrf']).toBe('1')
+    expect((await (await logout).allHeaders())['x-requested-with']).toBe('XMLHttpRequest')
     await expect(signInButton(page)).toBeVisible()
     await expect(banner).not.toContainText(user.name ?? '')
   })

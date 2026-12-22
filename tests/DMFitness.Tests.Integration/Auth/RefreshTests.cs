@@ -45,8 +45,8 @@ public class RefreshTests(
 			"/api/auth/logout");
 
 		logout.Headers.Add(
-			"X-CSRF",
-			"1");
+			"X-Requested-With",
+			"XMLHttpRequest");
 
 		using var logoutResponse = await browser.SendAsync(
 			logout,

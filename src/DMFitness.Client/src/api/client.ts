@@ -23,8 +23,8 @@ export class ApiError extends Error {
 
 function requestHeaders(method: string, hasBody: boolean): Record<string, string> | undefined {
   const headers: Record<string, string> = {}
-  // Anti-forgery: the API answers 400 to a non-GET request without X-CSRF: 1 (contracts/auth-api.openapi.yaml).
-  if (method !== 'GET') headers['X-CSRF'] = '1'
+  // Anti-forgery: the API answers 400 to a non-GET request without X-Requested-With: XMLHttpRequest.
+  if (method !== 'GET') headers['X-Requested-With'] = 'XMLHttpRequest'
   if (hasBody) headers['Content-Type'] = 'application/json'
   return Object.keys(headers).length === 0 ? undefined : headers
 }
