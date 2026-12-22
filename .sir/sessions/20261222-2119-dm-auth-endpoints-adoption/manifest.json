@@ -1,0 +1,115 @@
+{
+  "session": "20261222-2119-dm-auth-endpoints-adoption",
+  "track": "standard",
+  "baseBranch": "main",
+  "createdAt": "2026-12-22T21:56:20Z",
+  "contracts": ["contracts/auth-http.md"],
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "API: adopt DMAuth.AspNetCore 0.4.0 endpoints and switch the anti-forgery header to X-Requested-With",
+      "agent": "sir-backend-engineer",
+      "domain": "backend",
+      "owns": [
+        "src/DMFitness.Web/DMFitness.Web.csproj",
+        "src/DMFitness.Web/Features/Auth/AuthEndpoints.cs",
+        "src/DMFitness.Web/Features/Auth/ReturnUrlPolicy.cs",
+        "src/DMFitness.Web/Common/Authentication/AuthenticationServiceCollectionExtensions.cs",
+        "src/DMFitness.Web/Common/Security/CsrfHeaderMiddleware.cs",
+        "tests/DMFitness.Tests.Integration/Auth/CallbackTests.cs",
+        "tests/DMFitness.Tests.Integration/Auth/CsrfTests.cs",
+        "tests/DMFitness.Tests.Integration/Auth/LogoutTests.cs",
+        "tests/DMFitness.Tests.Integration/Auth/LogSecrecyTests.cs",
+        "tests/DMFitness.Tests.Integration/Auth/RefreshTests.cs",
+        "tests/DMFitness.Tests.Integration/Common/CorsTests.cs",
+        "tests/DMFitness.Tests.Integration/Common/OpenApiTests.cs",
+        "tests/DMFitness.Tests.Integration/Configuration/ClientOriginTrailingSlashTests.cs"
+      ],
+      "dependsOn": [],
+      "acceptance": [
+        "C1. `src/DMFitness.Web/DMFitness.Web.csproj` references `DMAuth.AspNetCore` at `Version=\"0.4.0\"` (base `:17` reads `0.3.0`), and `grep -rn --include=*.csproj --include=*.props DMAuth src tests Directory.Build.props` prints exactly 1 line, that reference (base: 1 line, csproj `:17`; control that must match: the reference itself).",
+        "C2. Preserved, newly checked: the repository holds no NuGet source configuration, so 0.4.0 restores from nuget.org alone. `find . -iname nuget.config -not -path '*/node_modules/*'` prints nothing (base: nothing).",
+        "C3. `dotnet list src/DMFitness.Web/DMFitness.Web.csproj package` lists `DMAuth.AspNetCore` with Requested `0.4.0` and Resolved `0.4.0`, after a `dotnet restore src/DMFitness.sln` that uses no `--source` argument and no local package folder.",
+        "C4. `src/DMFitness.Web/Features/Auth/ReturnUrlPolicy.cs` no longer exists, and `grep -rnw --include=*.cs --exclude-dir=bin --exclude-dir=obj ReturnUrlPolicy src tests` prints 0 lines (base: 3 lines, `AuthenticationServiceCollectionExtensions.cs:70`, `AuthEndpoints.cs:84`, `ReturnUrlPolicy.cs:7`).",
+        "C5. The app's own sign-in and sign-out handlers are gone: `grep -rnE --include=*.cs --exclude-dir=bin --exclude-dir=obj 'LoginAsync|LogoutAsync|IDmAuthSignOut|OpenIdConnectDefaults|TypedResults[.]Challenge' src` prints 0 lines (base: 8 lines, all in `src/DMFitness.Web/Features/Auth/AuthEndpoints.cs`). Control that must not change: `grep -rn --include=*.cs --exclude-dir=bin --exclude-dir=obj GetCurrentUserAsync src` prints 2 lines, both in `AuthEndpoints.cs` (base: `:44` and `:114`), so `GET /api/auth/me` is kept.",
+        "C6. Backend discipline, .NET Guidelines §9.2 Organize Endpoints by Feature (each feature's routes are mapped by its one `Map{Feature}Endpoints` method, which `Program.cs` calls): `grep -rn --include=*.cs --exclude-dir=bin --exclude-dir=obj MapDmAuthEndpoints src` prints exactly 1 line (base: 0), in `src/DMFitness.Web/Features/Auth/AuthEndpoints.cs`, where the call is made on `MapGroup(\"/api\")` inside `MapAuthEndpoints` (contract O3), and `Program.cs` still calls `app.MapAuthEndpoints()` and does not call `MapDmAuthEndpoints`.",
+        "C7. A new xUnit theory in `tests/DMFitness.Tests.Integration/Common/OpenApiTests.cs` reads `/openapi/v1.json` in Development and asserts, for each of 3 rows (`/api/auth/login` get, `/api/auth/logout` post, `/api/auth/me` get), that the operation's `tags` equal exactly `[\"Auth\"]`. Preserved, newly tested: the base tags every Auth operation `Auth` (`AuthEndpoints.cs:31`). Demonstrated by injection: remove the `.WithTags(\"Auth\")` that applies to the `MapDmAuthEndpoints` convention builder in `AuthEndpoints.cs`; the login and logout rows fail with tags `DmAuthLoginEndpoint` and `DmAuthLogoutEndpoint` (measured on a scratch build against a 0.4.0 package packed from `../dm-auth` at `01ec493`).",
+        "C8. Inside the `AddDmAuth` call in `AuthenticationServiceCollectionExtensions.cs`, `options.AllowedReturnOrigins` is set from `ClientOrigins.Values` (contract O3), and the unchanged test `Callback_WithReturnUrlOnClientOrigin_RedirectsToReturnUrlWithSessionCookie` (`CallbackTests.cs:19` at base) passes. Demonstrated by injection: delete that assignment; the test fails with Location `/` (measured on the scratch build).",
+        "C9. A new test class `tests/DMFitness.Tests.Integration/Configuration/ClientOriginTrailingSlashTests.cs` holds one `[Fact]` that sets `Cors:AllowedOrigins:0` to `http://localhost:5173/` and asserts that starting the app throws an exception whose message contains `AllowedReturnOrigins has an invalid entry at index 0`. At base `ClientOrigins` tolerates the slash, so this is new behaviour. Demonstrated by the C8 injection: with the assignment deleted the app starts and the test fails (measured on the scratch build). Name follows backend discipline, Backend Conventions §9 Testing Conventions, Naming (`MethodName_Scenario_ExpectedResult`).",
+        "C10. `SignInFailureRedirectUri` is the first client origin with any trailing `/` trimmed, followed by `/` (or `/` with no origin), computed without `ReturnUrlPolicy`; the unchanged test `Callback_WithAccessDenied_RedirectsToFirstClientOriginRoot` (base `CallbackTests.cs:68`) passes with Location `http://localhost:5173/`. Demonstrated by injection: compute the value without the trailing `/`; the test fails with `http://localhost:5173` (measured on the scratch build).",
+        "C11. The unchanged test `Callback_WithInvalidState_RedirectsToFirstClientOriginRoot` (base `CallbackTests.cs:90`) passes with Location `http://localhost:5173/`; the C10 injection fails it with `http://localhost:5173` (measured on the scratch build).",
+        "C12. The theory `Callback_WithReturnUrlOffClientOrigin_RedirectsToFirstClientOriginRoot` (base `CallbackTests.cs:42-47`, 4 rows expecting `http://localhost:5173/`) becomes `Callback_WithReturnUrlOffClientOrigin_RedirectsToApiRoot` with 3 rows, `http://evil.example/account`, `//evil.example/account` and `javascript:alert(1)`, each asserting Location `/` (the package's fallback on the API's origin, contract O3; measured on the scratch build).",
+        "C13. A new `[Fact]` `Callback_WithLocalReturnUrl_RedirectsToThatPathOnTheApi` in `CallbackTests.cs` signs in with return URL `/account` and asserts Location `/account` (the base theory row `/account` at `:45` expected `http://localhost:5173/`; measured on the scratch build).",
+        "C14. `Logout_WithoutSession_ReturnsUnauthorizedSignInRequiredProblemWithoutDetail` (base `LogoutTests.cs:217-240`) becomes `Logout_WithoutSession_ReturnsUnauthorizedWithoutBody`, asserting status 401, no `Content-Type` and an empty body (contract O3). With only the package swap and the header change, the base test fails on its content-type check (measured on the scratch build).",
+        "C15. `CsrfHeaderMiddleware.HeaderName` is `\"X-Requested-With\"` and `CsrfHeaderMiddleware.HeaderValue` is `\"XMLHttpRequest\"` (contract O1; base `CsrfHeaderMiddleware.cs:23` `\"X-CSRF\"`, `:28` `\"1\"`), and the comparison stays the single ordinal `StringValues == string` comparison at base `:46`.",
+        "C16. The 400 problem's `Title` is `The X-Requested-With header is missing or invalid.` (base `CsrfHeaderMiddleware.cs:62` names `X-CSRF`).",
+        "C17. The 400 problem's `Detail` names the header `X-Requested-With` and the value `XMLHttpRequest` (base `CsrfHeaderMiddleware.cs:63` names `X-CSRF` and `1`).",
+        "C18. `Logout_WithSessionAndCsrfHeaderZero_ReturnsBadRequest` (base `CsrfTests.cs:47-48`, sends `X-CSRF: 0`, asserts status only) becomes `Logout_WithSessionAndLowercaseRequestedWithValue_ReturnsBadRequestProblem`, sending `X-Requested-With: xmlhttprequest` and asserting 400, `application/problem+json` and no revocation call. Demonstrated by injection at the comparison (base `CsrfHeaderMiddleware.cs:46`), appending `|| string.Equals(context.Request.Headers[HeaderName], HeaderValue, System.StringComparison.OrdinalIgnoreCase)` inside the condition: the test fails because the package's own 400 answers `application/json` (measured on the scratch build; a status-only assertion does not fail under this injection, also measured).",
+        "C19. A new `[Fact]` `Logout_WithSessionAndTwoRequestedWithValues_ReturnsBadRequestProblem` in `CsrfTests.cs` sends two `X-Requested-With` values, each `XMLHttpRequest`, and asserts 400, `application/problem+json` and no revocation call. Demonstrated by injection at the comparison (base `:46`), appending `|| context.Request.Headers[HeaderName].Contains(HeaderValue)`: the test fails with `application/json` (measured on the scratch build).",
+        "C20. A new `[Fact]` `Logout_WithSessionAndOnlyTheRetiredCsrfHeader_ReturnsBadRequestProblem` in `CsrfTests.cs` sends only `X-CSRF: 1` and asserts 400, `application/problem+json` and no revocation call. Demonstrated by injection at the comparison (base `:46`), appending `|| context.Request.Headers[\"X-CSRF\"] == \"1\"`: the test fails with `application/json` (measured on the scratch build).",
+        "C21. `Preflight_FromAllowedOriginWithCsrfHeader_AllowsCredentialsMethodAndHeaders` in `CorsTests.cs` (base `:57`) sends, through the helper `CredentialedPreflight`, `Access-Control-Request-Headers: content-type,x-requested-with` (base helper `:150` requests `content-type,x-csrf`) and asserts the allowed headers contain `X-REQUESTED-WITH` and `CONTENT-TYPE` (base `:85` `X-CSRF`), with `Program.cs` unedited (contract O2). Demonstrated by injection: set `HeaderName` back to `\"X-CSRF\"` at `CsrfHeaderMiddleware.cs` (base `:23`) and run `dotnet test tests/DMFitness.Tests.Integration --filter FullyQualifiedName~CorsTests`; the test fails (not measured at authoring).",
+        "C22. Retired-header census: `grep -rnE --include=*.cs --exclude-dir=bin --exclude-dir=obj 'X-CSRF|x-csrf' src tests` prints at least 1 line, and every line it prints is in `tests/DMFitness.Tests.Integration/Auth/CsrfTests.cs` inside the C20 test (base: 10 lines, `CsrfHeaderMiddleware.cs:6,23,62,63`, `CsrfTests.cs:66`, `LogoutTests.cs:297`, `LogSecrecyTests.cs:97`, `RefreshTests.cs:48`, `CorsTests.cs:85,150`). Predicate checked at authoring: matches `\"X-CSRF\",` at base `CsrfTests.cs:66`; does not match `CsrfHeaderMiddleware`. Control that must not change: `grep -rn --include=*.cs --exclude-dir=bin --exclude-dir=obj CsrfHeaderMiddleware src tests` prints 3 lines (base: `CsrfHeaderMiddleware.cs:16`, `Program.cs:81`, `Program.cs:105`).",
+        "C23. `dotnet build src/DMFitness.sln` reports 0 Warning(s) and 0 Error(s) (base: 0 and 0).",
+        "C24. `dotnet test src/DMFitness.sln` reports the unit test project Passed 72, Failed 0 (base: 72, 0; this task changes no unit test).",
+        "C25. `dotnet test src/DMFitness.sln` reports the integration test project Passed 141, Failed 0, with SQL Server available. Base 135; +2 (C19, C20), +1 (C9), +3 (C7 rows); C12 and C13 replace the base theory's 4 rows with 3 rows and 1 fact; C14 and C18 rename (measured on the scratch build: 142 with a 2-row variant of C9).",
+        "C26. The task report lists every test method and every helper method or member in the owned test files that was added, renamed, rewritten or deleted (helpers included, such as the request builders that set the anti-forgery header at base `LogoutTests.cs:297`, `LogSecrecyTests.cs:97`, `RefreshTests.cs:48` and `CorsTests.cs:150`), each with the behaviour or name change that required it; every other test method in those files is unchanged in name and body (discussion decision: change a test only where the behaviour or a name changed).",
+        "C27. Backend discipline, .NET Format §9 XML Documentation Comments: every production type and member (under `src/`) added or changed carries XML docs in that format (tag description on a new line, two tabs, complete sentences, breaks only at sentence boundaries), and the docs on `AuthEndpoints`, `MapAuthEndpoints` and `CsrfHeaderMiddleware` describe the post-state: login and logout mapped from the package, the header `X-Requested-With: XMLHttpRequest`.",
+        "C28. No owned file cites a session record: `grep -nE '[.]sir/|[Bb]acklog|BACKLOG|contracts/'` over each owned file that exists prints nothing (base: nothing over the same files).",
+        "C29. The report states every injection made (file, line, text), the command run under it, its failure output, and the read-back confirming the revert before the next injection; one injection live at a time."
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "Client: send X-Requested-With: XMLHttpRequest on non-GET requests and cover the bodyless 401 on sign-out",
+      "agent": "sir-frontend-engineer",
+      "domain": "frontend",
+      "owns": [
+        "src/DMFitness.Client/src/api/client.ts",
+        "src/DMFitness.Client/src/api/client.test.ts",
+        "src/DMFitness.Client/src/api/authApi.test.ts",
+        "src/DMFitness.Client/tests/e2e/auth.spec.ts",
+        "src/DMFitness.Client/tests/e2e/fixtures/api.ts"
+      ],
+      "dependsOn": [],
+      "acceptance": [
+        "F1. `client.test.ts`'s GET test (base `:24`, `sends a GET with credentials included and no X-CSRF header`) becomes `sends a GET with credentials included and no X-Requested-With header` and asserts `headers.has('X-Requested-With')` is false. Demonstrated by injection: make `client.ts` set the header on every method (drop the `method !== 'GET'` condition, base `client.ts:27`); the test fails.",
+        "F2. The POST test (base `client.test.ts:38`) is renamed to name `X-Requested-With XMLHttpRequest` and asserts `headers.get('X-Requested-With')` is `'XMLHttpRequest'` (contract O1). Demonstrated by injection: restore base `client.ts:27` (`headers['X-CSRF'] = '1'`); the test fails.",
+        "F3. The PATCH test (base `client.test.ts:51`) is renamed likewise and asserts `headers.get('X-Requested-With')` is `'XMLHttpRequest'`; the F2 injection fails it.",
+        "F4. The DELETE test (base `client.test.ts:62`) is renamed likewise and asserts `headers.get('X-Requested-With')` is `'XMLHttpRequest'`; the F2 injection fails it.",
+        "F5. The comment above the header line in `client.ts` (base `:26`) states the rule with the new header (`X-Requested-With: XMLHttpRequest`) and cites no session contract path: `grep -rn 'contracts/' src/DMFitness.Client/src src/DMFitness.Client/tests src/DMFitness.Client/vite.config.ts` prints 3 lines, `src/api/queryClient.ts:3`, `src/types/auth.ts:1`, `vite.config.ts:5` (base: 4 lines, those plus `src/api/client.ts:26`).",
+        "F6. A new test in `authApi.test.ts` under `authApi.logout`, using the file's `stubFetch` helper, answers `new Response(null, { status: 401 })` and asserts the promise rejects with an `ApiError` whose `status` is 401 and `problem` is `null` (contract O3, the package's bodyless 401). Preserved, newly tested: `client.ts` parses a body only for `application/problem+json`. Demonstrated by injection at base `client.ts:43`, replacing `isProblem ? ((await response.json()) as ProblemDetails) : null` with `isProblem || true ? ((await response.json()) as ProblemDetails) : null`: the test fails, the rejection being a `SyntaxError: Unexpected end of JSON input` (measured with `npm test -- src/api/authApi.test.ts` on a scratch copy).",
+        "F7. The e2e test `shows the signed-in user, signs out with X-CSRF and then offers Sign in` (base `tests/e2e/auth.spec.ts:91`) becomes `shows the signed-in user, signs out with X-Requested-With and then offers Sign in` and asserts the logout request's `x-requested-with` header is `'XMLHttpRequest'` (base `:105` asserts `x-csrf` is `'1'`). Demonstrated by the F2 injection: `npm run test:e2e -- -g \"signs out\"` fails with Expected `\"XMLHttpRequest\"`, Received `undefined` (measured on a scratch copy).",
+        "F8. Contract O2: the stubbed preflight in `tests/e2e/fixtures/api.ts` answers `'Access-Control-Allow-Headers': 'X-Requested-With, Content-Type'` (base `:28` `'X-CSRF, Content-Type'`), and its comment (base `:21`) names `X-Requested-With`. No test discriminates this value: with base `:28` restored, F7 still passed (measured on a scratch copy); the report says so.",
+        "F9. Retired-header census: `grep -rnE 'X-CSRF|x-csrf' src/DMFitness.Client/src src/DMFitness.Client/tests` prints 0 lines (base: 14 lines, `client.test.ts` 8, `client.ts` 2, `auth.spec.ts` 2, `fixtures/api.ts` 2). Predicate checked at authoring: matches `headers['X-CSRF']` at base `client.ts:27` and `['x-csrf']` at base `auth.spec.ts:105`. Control that must match after the change: `grep -rn \"X-Requested-With\" src/DMFitness.Client/src/api/client.ts` prints at least 1 line (base: 0).",
+        "F10. Preserved: the client's URLs do not change. `sha256sum src/DMFitness.Client/src/api/authApi.ts`, run in the worktree on the working-tree file (CRLF under `core.autocrlf`), prints `7e8d39cb718b67e51c1171def6e29f4cf1851222e5803897e47c03c6e72209ff` (measured at base on the working-tree file; the committed blob hashes differently).",
+        "F11. `npm test` in `src/DMFitness.Client` reports 12 test files passed and 74 tests passed, 0 failed (base: 12 files, 73 tests; +1 from F6; measured on a scratch copy after `npm ci`).",
+        "F12. `npm run lint` in `src/DMFitness.Client` exits 0 with no problems reported (measured on a scratch copy).",
+        "F13. `npm run build` in `src/DMFitness.Client` exits 0 (measured on a scratch copy).",
+        "F14. `npm run test:e2e` in `src/DMFitness.Client` reports 29 passed, 0 failed (base: 29 tests listed; measured on a scratch copy).",
+        "F15. The task report lists every test added, renamed or rewritten in the owned test files, each with the behaviour or name change that required it; every other test in those files is unchanged in name and body (discussion decision).",
+        "F16. No owned file cites a session record: `grep -nE '[.]sir/|[Bb]acklog|BACKLOG|contracts/'` over each owned file prints nothing (base: only `client.ts:26` matches, through `contracts/`).",
+        "F17. The report states every injection made (file, line, text), the command run under it, its failure output, and the read-back confirming the revert before the next injection; one injection live at a time."
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "Docs: say that a client origin with a trailing slash stops the API",
+      "agent": "sir-backend-engineer",
+      "domain": "backend",
+      "owns": [
+        "README.md",
+        "docs/deployment.md"
+      ],
+      "dependsOn": [],
+      "acceptance": [
+        "D1. In `docs/deployment.md` §12.6, the table row for `Cors__AllowedOrigins__0` (base `:839`, value `` `https://` and `spaHostName` ``) states that the value has no trailing slash.",
+        "D2. In `docs/deployment.md` §11.4's \"If sign-in fails\" table (base `:644-650`), a row says that a `Cors__AllowedOrigins__0` ending in `/` stops the API at startup with an error that names `AllowedReturnOrigins` (index 0), not the variable, so the base `:646` claim \"The error names the setting\" does not hold for this case. `grep -c AllowedReturnOrigins docs/deployment.md` prints at least 1 (base: 0). The message is the package's, `../dm-auth/src/DMAuth.AspNetCore/Internal/DmAuthOptionsValidator.cs:113`.",
+        "D3. Scope: the diff of `docs/deployment.md` touches only lines inside, or rows added to, the §11.4 table (base `:644-650`) and the §12.6 table (base `:834-840`), and `grep -c -E '^#{2,3} ' docs/deployment.md` prints 39 (base: 39).",
+        "D4. Preserved, newly checked: `docs/deployment.md` §14 (base `:978-991`) is unchanged, and the report names, for each of its two API claims (sign-out deletes the cookie and asks DM Auth to revoke the refresh token, logging a warning starting `DM Auth token revocation` when that fails; sign-out succeeds while DM Auth is unreachable), the integration test in `tests/DMFitness.Tests.Integration/Auth/` that shows it still holds.",
+        "D5. Preserved, newly checked: `sha256sum README.md`, run in the worktree on the working-tree file (CRLF under `core.autocrlf`), prints `be9a531b3afaf714fd002c272557d84ef1996863aa11791cfd97a3988e294fdb` (measured at base on the working-tree file; the committed blob hashes differently), and the report names, for each step of README's sign-in check (base `:199-207`), why the described behaviour did not change (the client passes its own origin as the return URL, so it still lands on `http://localhost:5173`).",
+        "D6. `file docs/deployment.md` still reports `with CRLF line terminators` (base: `ASCII text, with CRLF line terminators`).",
+        "D7. No owned file cites a session record: `grep -nE '[.]sir/|[Bb]acklog|BACKLOG|contracts/' README.md docs/deployment.md` prints nothing (base: nothing)."
+      ]
+    }
+  ]
+}

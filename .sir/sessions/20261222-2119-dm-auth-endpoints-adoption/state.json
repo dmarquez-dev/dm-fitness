@@ -1,0 +1,129 @@
+{
+  "session": "20261222-2119-dm-auth-endpoints-adoption",
+  "updatedAt": "2026-12-22T22:51:26Z",
+  "worktree": "/c/Users/dmarq/Development/Repos/dm-fitness/.claude-worktrees/20261222-2119-dm-auth-endpoints-adoption",
+  "branch": "refactor/dm-auth-endpoints-adoption",
+  "verification": [
+    {
+      "command": "dotnet build src/DMFitness.sln",
+      "runnable": true,
+      "probe": "Build succeeded. 0 Warning(s) 0 Error(s)"
+    },
+    {
+      "command": "dotnet test src/DMFitness.sln",
+      "runnable": true,
+      "probe": "Run with --no-build: Passed! Failed: 0, Passed: 72 (DMFitness.Tests.Unit.dll); Passed! Failed: 0, Passed: 135, Duration: 26 s (DMFitness.Tests.Integration.dll)"
+    },
+    {
+      "command": "npm run build",
+      "runnable": true,
+      "probe": "Re-probed at 34dd86f: exit=0, ✓ built in 194ms"
+    },
+    {
+      "command": "npm run lint",
+      "runnable": true,
+      "probe": "Re-probed at 34dd86f: eslint . exit=0, no problems"
+    },
+    {
+      "command": "npm test",
+      "runnable": true,
+      "probe": "Re-probed at 34dd86f: Test Files 12 passed (12), Tests 74 passed (74)"
+    },
+    {
+      "command": "npm run test:e2e",
+      "runnable": true,
+      "probe": "Re-probed at 34dd86f: 29 passed (7.6s), exit=0"
+    }
+  ],
+  "tasks": [
+    { "id": "T1", "status": "done", "revisionRounds": 0, "startRef": "bc1e63c265ad8741e93be818dd5eeae7e3e84feb", "model": "opus", "commit": "34dd86f" },
+    { "id": "T2", "status": "done", "revisionRounds": 0, "startRef": "bc1e63c265ad8741e93be818dd5eeae7e3e84feb", "model": "opus", "commit": "65928cf" },
+    { "id": "T3", "status": "done", "revisionRounds": 0, "startRef": "bc1e63c265ad8741e93be818dd5eeae7e3e84feb", "model": "opus", "commit": "fead39b" }
+  ],
+  "escalations": [
+    {
+      "id": "E1",
+      "question": "The package's POST /auth/logout requires X-Requested-With: XMLHttpRequest, while the app's CsrfHeaderMiddleware requires X-CSRF: 1 on every POST, PUT, PATCH and DELETE. Which anti-forgery header should the app use?",
+      "reason": "ambiguous",
+      "resolved": true,
+      "answer": "Switch the app-wide guard to X-Requested-With: XMLHttpRequest: CsrfHeaderMiddleware requires that header and value on every POST, PUT, PATCH and DELETE and keeps answering 400 ProblemDetails before authentication; the CORS policy allows X-Requested-With instead of X-CSRF; the client sends X-Requested-With: XMLHttpRequest on every non-GET instead of X-CSRF: 1.",
+      "options": [
+        {
+          "summary": "Switch the app-wide guard to X-Requested-With: XMLHttpRequest",
+          "rationale": "One header for every state-changing request, the one the package's logout already requires; the app's middleware keeps its ProblemDetails 400 before authentication.",
+          "evidence": { "kind": "repo", "sources": ["../dm-auth/src/DMAuth.AspNetCore/Endpoints/DmAuthLogoutEndpoint.cs", "src/DMFitness.Web/Common/Security/CsrfHeaderMiddleware.cs"] }
+        },
+        {
+          "summary": "Keep X-CSRF: 1 and send both headers",
+          "rationale": "Leaves the app's guard as it is and adds X-Requested-With to the client and the CORS policy, at the cost of two anti-forgery headers.",
+          "evidence": { "kind": "judgment" }
+        },
+        {
+          "summary": "Retire the app's middleware",
+          "rationale": "Leaves only the package's guard, on logout alone, so the app's other state-changing endpoints would have none.",
+          "evidence": { "kind": "judgment" }
+        }
+      ]
+    },
+    {
+      "id": "E2",
+      "question": "DMAuth.AspNetCore 0.4.0 was pushed to nuget.org at 21:19:50Z, but at 21:57Z nuget.org still listed only 0.1.0-0.3.0 and its gallery page answered 404 while the package is validated. The discussion makes the restore a precondition of the freeze. How should the session proceed?",
+      "reason": "external-contract",
+      "resolved": true,
+      "answer": "Freeze only once 0.4.0 restores from nuget.org (the recommended option): the Gate 2 answers are applied now, and the manifest freezes and dispatch starts only after a restore of 0.4.0 from nuget.org succeeds.",
+      "options": [
+        {
+          "summary": "Freeze only once 0.4.0 restores from nuget.org",
+          "rationale": "Keeps the discussion's rule: the answers are applied now, and the manifest freezes and dispatch starts only after a restore of 0.4.0 from nuget.org succeeds; a background check is already watching the listing.",
+          "evidence": { "kind": "repo", "sources": [".sir/sessions/20261222-2119-dm-auth-endpoints-adoption/discussion.md"] }
+        },
+        {
+          "summary": "Freeze now, dispatch T2 and T3 at once, and dispatch T1 once 0.4.0 restores",
+          "rationale": "T2 and T3 do not depend on the package; only T1's C1-C3 and C23-C25 do, so the session saves the wait at the cost of freezing before the precondition holds.",
+          "evidence": { "kind": "judgment" }
+        },
+        {
+          "summary": "Stop here and resume the spec phase later",
+          "rationale": "Leaves the session at AWAITING_SIGNOFF until the package is listed; nothing is frozen or dispatched.",
+          "evidence": { "kind": "judgment" }
+        }
+      ]
+    },
+    {
+      "id": "E3",
+      "taskId": "T1",
+      "question": "T1 C27 says every type and member added or changed carries XML docs in backend discipline .NET Format §9 (which requires docs on all public types and members). Does that include the task's test code: the new public test class ClientOriginTrailingSlashTests and the added or renamed public test methods, none of which carry docs?",
+      "reason": "ambiguous",
+      "resolved": true,
+      "answer": "Production code only: amend C27 to cover production types and members under src/; T1 passes as it stands and is committed.",
+      "options": [
+        {
+          "summary": "C27 covers production types and members only; amend its wording to say so",
+          "rationale": "Matches the repository's practice: 0 of 156 [Fact]/[Theory] methods under tests have a doc line above them, and documenting only the new methods would make CallbackTests, CsrfTests and LogoutTests inconsistent; the criterion's named examples are all production code.",
+          "evidence": { "kind": "repo", "sources": ["tests/DMFitness.Tests.Integration", ".sir/sessions/20261222-2119-dm-auth-endpoints-adoption/disciplines/test.md"] }
+        },
+        {
+          "summary": "C27 covers everything it says; send T1 back to document the new test class and every added or renamed test method",
+          "rationale": "The letter of both C27 and §9 ('All public types, members, and parameters must have XML documentation comments').",
+          "evidence": { "kind": "repo", "sources": [".sir/sessions/20261222-2119-dm-auth-endpoints-adoption/disciplines/backend.md"] }
+        },
+        {
+          "summary": "Require a class doc on the new test class only; amend C27 to say so",
+          "rationale": "Follows the minority precedent for test classes (9 of 44 *Tests classes carry a class doc, e.g. HstsTests.cs:6) and the universal practice for test methods.",
+          "evidence": { "kind": "repo", "sources": ["tests/DMFitness.Tests.Integration/Common/HstsTests.cs"] }
+        }
+      ]
+    }
+  ],
+  "amendments": [
+    {
+      "id": "A1",
+      "escalation": "E3",
+      "artifact": "manifest.json",
+      "before": "T1 C27: every type and member added or changed carries XML docs in that format",
+      "after": "T1 C27: every production type and member (under `src/`) added or changed carries XML docs in that format",
+      "inFlight": []
+    }
+  ],
+  "metrics": { "userInteractions": 4, "escalationsRaised": 3, "reviewRounds": 0 }
+}

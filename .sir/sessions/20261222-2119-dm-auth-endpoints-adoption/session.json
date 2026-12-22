@@ -1,0 +1,49 @@
+{
+  "id": "20261222-2119-dm-auth-endpoints-adoption",
+  "name": "dm-auth-endpoints-adoption",
+  "scope": "standard",
+  "branchType": "refactor",
+  "status": "WRAPPED",
+  "brief": "Move DM Fitness from DMAuth.AspNetCore 0.3.0 to 0.4.0 and retire the app's own sign-in and sign-out handlers: the package's GET /auth/login (with AllowedReturnOrigins set from Cors:AllowedOrigins) and POST /auth/logout are mapped on MapGroup(\"/api\") inside AuthEndpoints, so the URLs stay /api/auth/login and /api/auth/logout, and ReturnUrlPolicy is deleted. Per Gate 1 E1, the app-wide anti-forgery guard switches from X-CSRF: 1 to X-Requested-With: XMLHttpRequest in CsrfHeaderMiddleware, the CORS policy and the client. Accepted behaviour changes: logout without a session answers 401 with no body, and a missing or refused return URL lands on the API's own /. T1 changes the API and its integration tests, T2 the client and its tests and e2e fixtures, T3 two docs/deployment.md tables for the new trailing-slash startup failure. Every package shortcoming found is written as a .sir/backlog.md row at Gate 3, and H1 checks one sign-in, refresh and sign-out round trip against a local DM Auth.",
+  "integration": "pr",
+  "started": "2026-12-22T21:19:52Z",
+  "ended": "2026-12-22T23:12:36Z",
+  "pushed": true,
+  "parent": null,
+  "children": [],
+  "runs": [
+    {
+      "cc": "ed5bb973-4183-46f5-9433-56cfd6951a82",
+      "phase": "discuss",
+      "sir": "1.0.62",
+      "started": "2026-12-22T21:19:52Z",
+      "ended": "2026-12-22T21:26:28Z",
+      "outcome": "complete"
+    },
+    {
+      "cc": "136d1913-2462-4a3c-a50e-7e10c874dc38",
+      "phase": "spec",
+      "sir": "1.0.62",
+      "started": "2026-12-22T21:27:10Z",
+      "ended": "2026-12-22T22:15:59Z",
+      "outcome": "complete"
+    },
+    {
+      "cc": "f755fc5b-4bc9-45a0-9742-55d773e67cc1",
+      "phase": "implement",
+      "sir": "1.0.62",
+      "started": "2026-12-22T22:19:11Z",
+      "ended": "2026-12-22T22:43:04Z",
+      "outcome": "complete"
+    },
+    {
+      "cc": "19bf4cd7-de7f-4601-a534-7a00ad1eb5fb",
+      "phase": "review",
+      "sir": "1.0.62",
+      "started": "2026-12-22T22:44:46Z",
+      "ended": "2026-12-22T23:12:36Z",
+      "outcome": "complete"
+    }
+  ],
+  "metrics": { "userInteractions": 4, "escalationsRaised": 3, "reviewRounds": 0 }
+}
