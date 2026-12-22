@@ -982,5 +982,11 @@ The API then asks DM Auth to revoke the refresh token, and sends DM Fitness's cl
 the request, which DM Auth requires. If the revocation fails, the API logs a warning that starts with
 `DM Auth token revocation`, and the sign-out still succeeds.
 
+Sign-out works while DM Auth is down too. If the API needed fresh tokens from DM Auth and could not
+get them, because DM Auth was unreachable, timed out, or answered with an unexpected status
+or a body the API could not read, the sign-out still succeeds and the cookie is still deleted. The API
+still asks DM Auth to revoke the refresh token the cookie holds, and the sign-out succeeds whether or
+not that revocation gets through.
+
 Signing out of DM Fitness does not sign you out of DM Auth. The next **Sign in** can therefore succeed
 without asking for your password.
