@@ -105,7 +105,7 @@ public class CallbackTests(
 	}
 
 	[Fact]
-	public async Task Callback_WithAccessDenied_LogsOneWarningWithExceptionAndTraceIdentifier()
+	public async Task Callback_WithAccessDenied_LogsOneWarningWithTheFailureType()
 	{
 		// Arrange
 		var recorder = new LogRecorder();
@@ -131,7 +131,7 @@ public class CallbackTests(
 	}
 
 	[Fact]
-	public async Task Callback_WithInvalidState_LogsOneWarningWithExceptionAndTraceIdentifier()
+	public async Task Callback_WithInvalidState_LogsOneWarningWithTheFailureType()
 	{
 		// Arrange
 		var recorder = new LogRecorder();
@@ -175,13 +175,12 @@ public class CallbackTests(
 		var warning = recorder.Entries
 			.Where(entry =>
 				entry.Level >= LogLevel.Warning
-				&& entry.Category.StartsWith("DMFitness."))
+				&& entry.Category == "DMAuth.AspNetCore.Internal.DmAuthSignInFailureRedirect")
 			.Should()
 			.ContainSingle()
 			.Subject;
 
 		warning.Level.Should().Be(LogLevel.Warning);
-		warning.Exception.Should().NotBeNull();
-		warning.Values["TraceIdentifier"].Should().Be(TraceIdentifier);
+		warning.Values.GetValueOrDefault("ExceptionType").Should().NotBeNullOrEmpty();
 	}
 }

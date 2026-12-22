@@ -1,5 +1,5 @@
+using DMAuth.AspNetCore;
 using DMFitness.Application.Common.Interfaces;
-using DMFitness.Web.Common.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -62,7 +62,7 @@ public static class WebApplicationFactoryExtensions
 			factory.WithWebHostBuilder(builder =>
 				builder.ConfigureTestServices(services =>
 					services
-						.AddHttpClient(DmAuthTokenClient.HttpClientName)
+						.AddHttpClient(DmAuthDefaults.HttpClientName)
 						.ConfigurePrimaryHttpMessageHandler(() =>
 							stub)));
 

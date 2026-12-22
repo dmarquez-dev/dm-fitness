@@ -1,0 +1,95 @@
+{
+  "session": "20261222-0114-dm-auth-package-adoption",
+  "updatedAt": "2026-12-22T17:51:51Z",
+  "worktree": "/c/Users/dmarq/Development/Repos/dm-fitness/.claude-worktrees/20261222-0114-dm-auth-package-adoption",
+  "branch": "refactor/dm-auth-package-adoption",
+  "verification": [
+    {
+      "command": "dotnet build src/DMFitness.sln",
+      "runnable": true,
+      "probe": "Build succeeded. 0 Warning(s) 0 Error(s)"
+    },
+    {
+      "command": "dotnet test src/DMFitness.sln",
+      "runnable": true,
+      "probe": "Run as three parts with --no-build: Passed: 72 (unit), Passed: 47 (integration, FullyQualifiedName~.Auth.), Passed: 79 (integration, the rest, 26 s); Failed: 0 in each"
+    },
+    {
+      "command": "npm run build",
+      "runnable": false,
+      "probe": "'tsc' is not recognized as an internal or external command,"
+    },
+    {
+      "command": "npm run lint",
+      "runnable": false,
+      "probe": "'eslint' is not recognized as an internal or external command,"
+    },
+    {
+      "command": "npm test",
+      "runnable": false,
+      "probe": "'vitest' is not recognized as an internal or external command,"
+    },
+    {
+      "command": "npm run test:e2e",
+      "runnable": false,
+      "probe": "'playwright' is not recognized as an internal or external command,"
+    }
+  ],
+  "tasks": [
+    { "id": "T1", "status": "done", "revisionRounds": 0, "startRef": "e94d894c6e1c209638ab91f2a614ac1d7981745a", "commit": "d35cec7f4108521aa3d7990a9fcb0a2ad235e271", "model": "opus" },
+    { "id": "T2", "status": "done", "revisionRounds": 0, "startRef": "d35cec7f4108521aa3d7990a9fcb0a2ad235e271", "commit": "cd97b92ba9e575ab39bccb336c6d7517ef1bdfa0", "model": "opus" },
+    { "id": "T3", "status": "done", "revisionRounds": 1, "startRef": "e94d894c6e1c209638ab91f2a614ac1d7981745a", "commit": "4ba05ba4294959fbce7ff624b77be2d47274df3e", "model": "opus", "note": "Revision round 1 was asked at Gate 3: the first commit 0a39aa6 stands, and 4ba05ba adds the section 14 sentence on sign-out during a DM Auth outage." }
+  ],
+  "escalations": [
+    {
+      "id": "E1",
+      "question": "While DM Auth cannot be reached, should POST /api/auth/logout still sign the user out?",
+      "reason": "ambiguous",
+      "resolved": true,
+      "answer": "Allow anonymous: mark /api/auth/logout AllowAnonymous, call IDmAuthSignOut.SignOutAsync, answer 204 when it returns true and 401 ProblemDetails 'Sign-in is required.' when it returns false; CsrfHeaderMiddleware still guards the POST.",
+      "options": [
+        {
+          "summary": "Allow anonymous",
+          "rationale": "Sign-out works during a DM Auth outage, because the fallback policy's challenge would otherwise try a refresh first and answer 503 before the endpoint runs.",
+          "evidence": { "kind": "judgment" }
+        },
+        {
+          "summary": "Keep it behind the fallback policy",
+          "rationale": "Leaves the endpoint's authorization as it is today, at the cost of sign-out answering 503 while DM Auth cannot be reached.",
+          "evidence": { "kind": "judgment" }
+        }
+      ]
+    },
+    {
+      "id": "E2",
+      "taskId": "T1",
+      "question": "T1 C20 says the changed test methods and helpers are 'within' a list of LogSecrecyTests, CallbackTests, RefreshTests and AuthenticationConfigurationTests members, but C4 and C17 require T1 to change three harness helpers outside that list (DMFitnessApiFactory.ConfigureWebHost, WebApplicationFactoryExtensions.WithDmAuthStub and the DmAuthStub class summary), which T1's report records with the reason 'names a deleted type'. Read to the letter, C20 cannot hold together with C17. Amend C20, or leave it and record it at Gate 3 as not met to the letter?",
+      "reason": "ambiguous",
+      "resolved": true,
+      "answer": "Amend C20: name the three harness edits in its list (the recommended option).",
+      "options": [
+        {
+          "summary": "Amend C20 to name the three harness edits in its list",
+          "rationale": "The letter then matches what C4 and C17 require and what T1 did and disclosed; no code changes, and the verdict rests on the criterion as written rather than on a reading.",
+          "evidence": { "kind": "repo", "sources": [".sir/sessions/20261222-0114-dm-auth-package-adoption/manifest.json", ".sir/sessions/20261222-0114-dm-auth-package-adoption/reviews/T1.md"] }
+        },
+        {
+          "summary": "Leave C20 as written and report it at Gate 3 as not met to the letter",
+          "rationale": "Keeps the signed manifest untouched; the harness edits stay disclosed in T1's change record, and Gate 3 shows the gap.",
+          "evidence": { "kind": "judgment" }
+        }
+      ]
+    }
+  ],
+  "amendments": [
+    {
+      "id": "A1",
+      "escalation": "E2",
+      "artifact": "manifest.json",
+      "before": "T1 C20: 'The changed methods are within: LogSecrecyTests (...), CallbackTests (...), RefreshTests (...) and AuthenticationConfigurationTests; every other RefreshTests and CallbackTests method is unchanged.'",
+      "after": "T1 C20's list also names the harness members C4 and C17 require: DMFitnessApiFactory.ConfigureWebHost (base DMFitnessApiFactory.cs:40), WebApplicationFactoryExtensions.WithDmAuthStub (base :59) and DmAuthStub's class summary (base DmAuthStub.cs:13).",
+      "inFlight": []
+    }
+  ],
+  "metrics": { "userInteractions": 4, "escalationsRaised": 2, "reviewRounds": 1 }
+}

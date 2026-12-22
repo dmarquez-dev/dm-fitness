@@ -14,6 +14,7 @@
 		<PackageReference Include="Azure.Extensions.AspNetCore.Configuration.Secrets" Version="1.5.2" />
 		<PackageReference Include="Azure.Extensions.AspNetCore.DataProtection.Keys" Version="1.6.5" />
 		<PackageReference Include="Azure.Identity" Version="1.21.0" />
+		<PackageReference Include="DMAuth.AspNetCore" Version="0.3.0" />
 		<PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.16" />
 		<PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
 		<PackageReference Include="Microsoft.OpenTelemetry" Version="1.2.0" />

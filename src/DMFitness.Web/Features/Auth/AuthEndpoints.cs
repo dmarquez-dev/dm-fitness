@@ -1,6 +1,6 @@
+using DMAuth.AspNetCore;
 using DMFitness.Application.Common.Messaging;
 using DMFitness.Application.Features.Auth.Queries.GetCurrentUser;
-using DMFitness.Web.Common.Authentication;
 using DMFitness.Web.Common.Configuration;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -15,7 +15,8 @@ namespace DMFitness.Web.Features.Auth;
 public static class AuthEndpoints
 {
 	/// <summary>
-	///		Maps GET /api/auth/login, which is anonymous, and GET /api/auth/me and POST /api/auth/logout, which the default-deny fallback policy protects.
+	///		Maps GET /api/auth/login and POST /api/auth/logout, which are anonymous, and GET /api/auth/me, which the default-deny fallback policy protects.
+	///		POST /api/auth/logout is anonymous so that it can end a session whose refresh was unavailable, which does not authenticate the request.
 	/// </summary>
 	/// <param name="app">
 	///		The route builder to map the endpoints on.
@@ -52,7 +53,8 @@ public static class AuthEndpoints
 			.WithName("logout")
 			.WithSummary("Signs out: deletes the session cookie and revokes the saved refresh token at DM Auth.")
 			.ProducesProblem(StatusCodes.Status400BadRequest)
-			.ProducesProblem(StatusCodes.Status401Unauthorized);
+			.ProducesProblem(StatusCodes.Status401Unauthorized)
+			.AllowAnonymous();
 
 		return app;
 	}
@@ -128,41 +130,33 @@ public static class AuthEndpoints
 	}
 
 	/// <summary>
-	///		Deletes the session cookie and asks DM Auth to revoke the saved refresh token.
-	///		A failed revocation still signs out and still answers 204.
+	///		Ends the session through <see cref="IDmAuthSignOut"/>, which deletes the session cookie and asks DM Auth to revoke the saved refresh token.
+	///		Answers 204 when the request carried a session and it was ended, including when its refresh was unavailable or the revocation failed.
+	///		Answers 401 ProblemDetails titled "Sign-in is required." when the request carried no session or DM Auth refused its refresh.
 	/// </summary>
 	/// <param name="httpContext">
 	///		The context of the current request.
 	/// </param>
-	/// <param name="tokenClient">
-	///		The client that calls DM Auth's revocation endpoint.
+	/// <param name="signOut">
+	///		The DMAuth.AspNetCore sign-out, which deletes the session cookie and revokes the saved refresh token at DM Auth.
 	/// </param>
 	/// <param name="cancellationToken">
 	///		Token used to cancel the operation.
 	/// </param>
 	private static async Task<Results<NoContent, ProblemHttpResult>> LogoutAsync(
 		HttpContext httpContext,
-		DmAuthTokenClient tokenClient,
+		IDmAuthSignOut signOut,
 		CancellationToken cancellationToken)
 	{
-		var session = await httpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+		var signedOut = await signOut.SignOutAsync(
+			httpContext,
+			cancellationToken);
 
-		if (!session.Succeeded)
+		if (!signedOut)
 		{
 			return TypedResults.Problem(
-				detail: "Sign-in is required.",
+				title: "Sign-in is required.",
 				statusCode: StatusCodes.Status401Unauthorized);
-		}
-
-		var refreshToken = session.Properties?.GetTokenValue("refresh_token");
-
-		await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-
-		if (!string.IsNullOrEmpty(refreshToken))
-		{
-			await tokenClient.RevokeAsync(
-				refreshToken,
-				cancellationToken);
 		}
 
 		return TypedResults.NoContent();

@@ -1,0 +1,49 @@
+{
+  "id": "20261222-0114-dm-auth-package-adoption",
+  "name": "dm-auth-package-adoption",
+  "scope": "standard",
+  "branchType": "refactor",
+  "status": "WRAPPED",
+  "integration": "pr",
+  "brief": "Replace DM Fitness's hand-written DM Auth sign-in in src/DMFitness.Web/Common/Authentication/ with the DMAuth.AspNetCore 0.3.0 NuGet package. Register it with AddDmAuth from the existing Authentication:DmAuth section, in API mode, keeping the DMFitness.Session cookie, Secure cookies outside Development and the failed-sign-in redirect to the first client origin. Delete DmAuthTokenClient, RefreshedTokens, SessionCookieEvents, SharedTokenRefresher, SignInEvents and DmAuthSettings. Keep the default-deny fallback policy, ICurrentUser, ClientOrigins, ReturnUrlPolicy, CsrfHeaderMiddleware and the /api/auth login, me and logout endpoints; logout becomes anonymous and calls IDmAuthSignOut. A refresh DM Auth cannot answer now keeps the cookie and answers 503, and sign-out drops the held refresh result, closing backlog rows on both. Point the integration test harness at the package's named HttpClient, keep the auth behaviour tests passing, replace the SharedTokenRefresher tests with behaviour tests, add tests for the 503 refresh and the sign-out reuse, and update the docs that describe the old behaviour. One human check: a sign-in, refresh and sign-out round trip against a local DM Auth.",
+  "started": "2026-12-22T01:14:17Z",
+  "ended": "2026-12-22T18:02:27Z",
+  "parent": null,
+  "children": [],
+  "runs": [
+    {
+      "cc": "f2a7dca3-3ee7-4af1-8ab9-d85d688b5986",
+      "phase": "discuss",
+      "sir": "1.0.62",
+      "started": "2026-12-22T01:14:17Z",
+      "ended": "2026-12-22T01:21:15Z",
+      "outcome": "complete"
+    },
+    {
+      "cc": "9851b830-bb52-4dcc-bf28-c2c1a3c60430",
+      "phase": "spec",
+      "sir": "1.0.62",
+      "started": "2026-12-22T01:32:12Z",
+      "ended": "2026-12-22T02:05:30Z",
+      "outcome": "complete"
+    },
+    {
+      "cc": "b77bbb28-32bd-417e-b315-8738cb2058cb",
+      "phase": "implement",
+      "sir": "1.0.62",
+      "started": "2026-12-22T02:08:59Z",
+      "ended": "2026-12-22T04:05:48Z",
+      "outcome": "complete"
+    },
+    {
+      "cc": "7bb67d16-eb4f-4006-bf12-17ce57e7c88d",
+      "phase": "review",
+      "sir": "1.0.62",
+      "started": "2026-12-22T08:04:31Z",
+      "ended": "2026-12-22T18:02:27Z",
+      "outcome": "complete"
+    }
+  ],
+  "metrics": { "userInteractions": 4, "escalationsRaised": 2, "reviewRounds": 1 },
+  "pushed": true
+}

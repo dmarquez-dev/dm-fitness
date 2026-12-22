@@ -151,13 +151,14 @@ change it are in the [deployment runbook](docs/deployment.md).
 - **Telemetry** is off unless an Application Insights connection string is set, through
   `APPLICATIONINSIGHTS_CONNECTION_STRING` or `AzureMonitor:ConnectionString`.
 - **Authentication** is sign-in through DM Auth SSO, and it needs three keys:
-  - `Authentication:DmAuth:Authority` is DM Auth's address. `appsettings.Development.json` sets it
-    to `https://localhost:7259`.
+  - `Authentication:DmAuth:Authority` is DM Auth's address. It must be an `https` address, or the
+    API stops at startup. `appsettings.Development.json` sets it to `https://localhost:7259`.
   - `Authentication:DmAuth:ClientId` and `Authentication:DmAuth:ClientSecret` are the client id
     and secret DM Auth generates when you register DM Fitness as a client. No committed file holds
     them: set them with `dotnet user-secrets` locally, and in Key Vault everywhere else.
 
-  If any of the three is missing or empty, the API stops at startup with an error naming the key.
+  If any of the three is missing or empty, the API stops at startup with an error that names the
+  setting: `Authority`, `ClientId` or `ClientSecret`.
 
 ### Registering DM Fitness in DM Auth
 

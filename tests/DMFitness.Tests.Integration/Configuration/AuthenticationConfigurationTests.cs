@@ -8,10 +8,18 @@ public class AuthenticationConfigurationTests(
 		: IClassFixture<DMFitnessApiFactory>
 {
 	[Theory]
-	[InlineData("Authentication:DmAuth:Authority")]
-	[InlineData("Authentication:DmAuth:ClientId")]
-	[InlineData("Authentication:DmAuth:ClientSecret")]
-	public async Task Start_WithEmptyDmAuthSetting_ThrowsInvalidOperationExceptionNamingKey(string key)
+	[InlineData(
+		"Authentication:DmAuth:Authority",
+		"Authority")]
+	[InlineData(
+		"Authentication:DmAuth:ClientId",
+		"ClientId")]
+	[InlineData(
+		"Authentication:DmAuth:ClientSecret",
+		"ClientSecret")]
+	public async Task Start_WithEmptyDmAuthSetting_ThrowsInvalidOperationExceptionNamingTheSetting(
+		string key,
+		string settingName)
 	{
 		// Arrange
 		await using var host = factory.WithWebHostBuilder(builder =>
@@ -26,6 +34,6 @@ public class AuthenticationConfigurationTests(
 		// Assert
 		act.Should()
 			.Throw<InvalidOperationException>()
-			.WithMessage($"*{key}*");
+			.WithMessage($"*DM Auth setting {settingName}*");
 	}
 }
