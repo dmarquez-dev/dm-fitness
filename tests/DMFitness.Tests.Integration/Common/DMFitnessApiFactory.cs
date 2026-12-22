@@ -1,4 +1,4 @@
-using DMFitness.Web.Common.Authentication;
+using DMAuth.AspNetCore;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Hosting;
@@ -66,13 +66,13 @@ public class DMFitnessApiFactory
 			"false");
 
 		builder.UseSetting(
-			DmAuthSettings.AuthorityKey,
+			"Authentication:DmAuth:Authority",
 			DmAuthStub.Authority);
 		builder.UseSetting(
-			DmAuthSettings.ClientIdKey,
+			"Authentication:DmAuth:ClientId",
 			DmAuthStub.ClientId);
 		builder.UseSetting(
-			DmAuthSettings.ClientSecretKey,
+			"Authentication:DmAuth:ClientSecret",
 			DmAuthStub.ClientSecret);
 
 		builder.ConfigureTestServices(services =>
@@ -90,7 +90,7 @@ public class DMFitnessApiFactory
 
 			// Every call the API makes to DM Auth (code exchange, refresh, revocation) goes through this named client, so the stub answers all of them.
 			services
-				.AddHttpClient(DmAuthTokenClient.HttpClientName)
+				.AddHttpClient(DmAuthDefaults.HttpClientName)
 				.ConfigurePrimaryHttpMessageHandler(() =>
 					new DmAuthStub());
 

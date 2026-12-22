@@ -1,6 +1,5 @@
 using System.Net;
 using DMFitness.Tests.Integration.Common;
-using DMFitness.Web.Common.Authentication;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 
@@ -61,11 +60,11 @@ public class LogSecrecyTests(
 		refused.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
 		_recorder.Entries.Should().Contain(entry =>
-			entry.Category.StartsWith("System.Net.Http.HttpClient.DmAuth")
+			entry.Category.StartsWith("System.Net.Http.HttpClient.DMAuth.AspNetCore")
 			&& entry.Message.Contains(DmAuthStub.TokenEndpoint));
 
 		_recorder.Entries.Should().ContainSingle(entry =>
-			entry.Category == typeof(DmAuthTokenClient).FullName
+			entry.Category == "DMAuth.AspNetCore.Internal.DmAuthTokenClient"
 			&& entry.Level == LogLevel.Warning);
 
 		AssertNoSecrets(stub);
@@ -109,9 +108,9 @@ public class LogSecrecyTests(
 		response.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
 		_recorder.Entries.Should().ContainSingle(entry =>
-			entry.Category == typeof(DmAuthTokenClient).FullName
+			entry.Category == "DMAuth.AspNetCore.Internal.DmAuthTokenClient"
 			&& entry.Level == LogLevel.Warning
-			&& entry.Message.StartsWith("Token revocation at"));
+			&& entry.Message.StartsWith("DM Auth token revocation at"));
 
 		AssertNoSecrets(stub);
 	}
@@ -148,9 +147,8 @@ public class LogSecrecyTests(
 		stub.IssuedIdToken.Should().NotBeNull();
 
 		_recorder.Entries.Should().ContainSingle(entry =>
-			entry.Category.StartsWith("DMFitness.")
-			&& entry.Level == LogLevel.Warning
-			&& entry.Exception != null);
+			entry.Category == "DMAuth.AspNetCore.Internal.DmAuthSignInFailureRedirect"
+			&& entry.Level == LogLevel.Warning);
 
 		AssertNoSecrets(stub);
 	}

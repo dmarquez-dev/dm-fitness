@@ -11,7 +11,7 @@ using Microsoft.IdentityModel.Tokens;
 namespace DMFitness.Tests.Integration.Common;
 
 /// <summary>
-///		An in-memory stand-in for DM Auth's token and revocation endpoints, installed as the primary handler of the API's "DmAuth" named client.
+///		An in-memory stand-in for DM Auth's token and revocation endpoints, installed as the primary handler of the DMAuth.AspNetCore package's named client, <see cref="DMAuth.AspNetCore.DmAuthDefaults.HttpClientName"/>.
 ///		It records every form it receives and refuses any other request, so no test can reach a real authority.
 /// </summary>
 public sealed class DmAuthStub

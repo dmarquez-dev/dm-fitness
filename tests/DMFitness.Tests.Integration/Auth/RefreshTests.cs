@@ -197,7 +197,7 @@ public class RefreshTests(
 	}
 
 	[Fact]
-	public async Task GetMe_WithOldCookie29SecondsAfterRefresh_KeepsTheExpiryOfTheRefresh()
+	public async Task GetMe_WithOldCookie29SecondsAfterRefresh_SavesAnExpiryWithin30SecondsAfterThatOfTheRefresh()
 	{
 		// Arrange
 		var stub = new DmAuthStub
@@ -238,7 +238,20 @@ public class RefreshTests(
 			host,
 			late);
 
-		lateTokens["expires_at"].Should().Be(refreshedTokens["expires_at"]);
+		var refreshedExpiresAt = DateTimeOffset.Parse(
+			refreshedTokens["expires_at"],
+			CultureInfo.InvariantCulture);
+
+		var lateExpiresAt = DateTimeOffset.Parse(
+			lateTokens["expires_at"],
+			CultureInfo.InvariantCulture);
+
+		// The reused refresh's expires_in counts from the late request, which comes within the 30 seconds a refresh is reused for.
+		lateExpiresAt
+			.Should()
+			.BeOnOrAfter(refreshedExpiresAt)
+			.And
+			.BeOnOrBefore(refreshedExpiresAt.AddSeconds(30));
 	}
 
 	[Fact]
@@ -473,13 +486,13 @@ public class RefreshTests(
 	}
 
 	[Fact]
-	public async Task GetMe_AfterARefreshWithNonIntegerExpiresIn_SavesAnExpiryFiveMinutesLater()
+	public async Task GetMe_AfterARefreshWithUnreadableExpiresIn_SavesAnExpiryFiveMinutesLater()
 	{
 		// Arrange
 		var stub = new DmAuthStub
 		{
 			ExpiresIn = AlreadyExpired,
-			RefreshExpiresIn = "3600"
+			RefreshExpiresIn = "an hour"
 		};
 
 		await using var host = factory

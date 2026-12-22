@@ -43,8 +43,6 @@ if (appInsightsConnectionString is not null)
 
 var clientOrigins = ClientOrigins.Read(builder.Configuration);
 
-var dmAuthSettings = DmAuthSettings.Read(builder.Configuration);
-
 var openApiEnabled = builder.Configuration.GetValue<bool>("OpenApi:Enabled");
 
 builder.Services
@@ -58,8 +56,9 @@ builder.Services.AddDataProtectionKeyEncryption(
 builder.Services.AddSingleton(clientOrigins);
 
 builder.Services.AddDmAuthAuthentication(
-	dmAuthSettings,
-	builder.Environment);
+	builder.Configuration,
+	builder.Environment,
+	clientOrigins);
 
 builder.Services.ConfigureHttpJsonOptions(options =>
 	options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
