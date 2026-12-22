@@ -75,6 +75,15 @@ describe('authApi.logout', () => {
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({ status: 400 })
   })
+
+  it('rejects with an ApiError of status 401 and no problem on a 401 with no body', async () => {
+    stubFetch(() => new Response(null, { status: 401 }))
+
+    const error = await authApi.logout().catch((err: unknown) => err)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ status: 401, problem: null })
+  })
 })
 
 describe('authApi.loginUrl', () => {
