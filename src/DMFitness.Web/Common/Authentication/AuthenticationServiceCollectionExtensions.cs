@@ -1,7 +1,6 @@
 using DMAuth.AspNetCore;
 using DMFitness.Application.Common.Interfaces;
 using DMFitness.Web.Common.Configuration;
-using DMFitness.Web.Features.Auth;
 using Microsoft.AspNetCore.Authorization;
 
 namespace DMFitness.Web.Common.Authentication;
@@ -23,7 +22,8 @@ public static class AuthenticationServiceCollectionExtensions
 	///		Registers DM Auth sign-in, session refresh and sign-out through the DMAuth.AspNetCore package, as an API that answers 401 instead of redirecting.
 	///		The settings are read from the "Authentication:DmAuth" section, and the package fails startup at this call when one of them is missing or invalid.
 	///		The session cookie is named <see cref="SessionCookieName"/> under the default cookie scheme, and it, the correlation and the nonce cookies are always Secure outside Development.
-	///		A failed sign-in callback is redirected to the root of the first client origin.
+	///		The client origins are the origins other than the API's own that the package's sign-in endpoint may return to, and the package fails startup at this call when one of them is not a bare origin, for example when it ends in a slash.
+	///		A failed sign-in callback is redirected to the root of the first client origin, or to / of the API's origin when there is none.
 	///		Every endpoint requires a signed-in user unless it is marked anonymous.
 	/// </summary>
 	/// <param name="services">
@@ -36,7 +36,7 @@ public static class AuthenticationServiceCollectionExtensions
 	///		The host environment, which decides whether the cookies are always Secure.
 	/// </param>
 	/// <param name="clientOrigins">
-	///		The configured client origins, whose first entry is where a failed sign-in lands.
+	///		The configured client origins, which a sign-in may return to and whose first entry is where a failed sign-in lands.
 	/// </param>
 	/// <returns>
 	///		The service collection, for chaining.
@@ -67,9 +67,10 @@ public static class AuthenticationServiceCollectionExtensions
 			options.ApiMode = true;
 			options.SessionCookieName = SessionCookieName;
 			options.RequireSecureCookies = !environment.IsDevelopment();
-			options.SignInFailureRedirectUri = ReturnUrlPolicy.Resolve(
-				null,
-				clientOrigins.Values);
+			options.AllowedReturnOrigins = [.. clientOrigins.Values];
+			options.SignInFailureRedirectUri = clientOrigins.Values.Count == 0
+				? "/"
+				: clientOrigins.Values[0].TrimEnd('/') + "/";
 		});
 
 		services

@@ -82,7 +82,7 @@ public class CorsTests(
 			response,
 			"Access-Control-Allow-Headers")
 			.Should()
-			.Contain(["X-CSRF", "CONTENT-TYPE"]);
+			.Contain(["X-REQUESTED-WITH", "CONTENT-TYPE"]);
 	}
 
 	[Fact]
@@ -147,7 +147,7 @@ public class CorsTests(
 			method);
 		request.Headers.Add(
 			"Access-Control-Request-Headers",
-			"content-type,x-csrf");
+			"content-type,x-requested-with");
 
 		return request;
 	}

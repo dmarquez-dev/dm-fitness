@@ -94,8 +94,8 @@ public class LogSecrecyTests(
 			"/api/auth/logout");
 
 		request.Headers.Add(
-			"X-CSRF",
-			"1");
+			"X-Requested-With",
+			"XMLHttpRequest");
 
 		_recorder.Clear();
 

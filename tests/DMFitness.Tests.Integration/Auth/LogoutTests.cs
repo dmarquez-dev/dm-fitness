@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json;
 using AwesomeAssertions.Execution;
 using DMFitness.Tests.Integration.Common;
 using DMFitness.Web.Common.Authentication;
@@ -215,7 +214,7 @@ public class LogoutTests(
 	}
 
 	[Fact]
-	public async Task Logout_WithoutSession_ReturnsUnauthorizedSignInRequiredProblemWithoutDetail()
+	public async Task Logout_WithoutSession_ReturnsUnauthorizedWithoutBody()
 	{
 		// Arrange
 		using var browser = factory.CreateBrowser();
@@ -227,16 +226,11 @@ public class LogoutTests(
 
 		// Assert
 		response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-		response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+		response.Content.Headers.ContentType.Should().BeNull();
 
-		using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+		var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
-		body.RootElement.GetProperty("title").GetString().Should().Be("Sign-in is required.");
-		body.RootElement.TryGetProperty(
-			"detail",
-			out _)
-			.Should()
-			.BeFalse();
+		body.Should().BeEmpty();
 	}
 
 	[Fact]
@@ -294,8 +288,8 @@ public class LogoutTests(
 			"/api/auth/logout");
 
 		request.Headers.Add(
-			"X-CSRF",
-			"1");
+			"X-Requested-With",
+			"XMLHttpRequest");
 
 		return request;
 	}
