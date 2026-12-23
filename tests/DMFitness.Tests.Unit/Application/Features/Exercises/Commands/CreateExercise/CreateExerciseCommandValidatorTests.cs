@@ -27,10 +27,10 @@ public class CreateExerciseCommandValidatorTests
 	}
 
 	[Fact]
-	public void Validate_WithOnlyNameLevelAndCategory_ReturnsNoFailures()
+	public void Validate_WithOnlyOwnerAndNameAndEveryListNull_ReturnsNoFailures()
 	{
 		// Arrange
-		var command = ToCommand(ExerciseInput.RequiredOnly);
+		var command = ToCommand(ExerciseInput.NameOnly);
 
 		// Act
 		var result = _validator.Validate(command);
@@ -78,20 +78,27 @@ public class CreateExerciseCommandValidatorTests
 	}
 
 	[Fact]
-	public void Validate_WithAllNineFieldsInvalid_ReturnsAFailureForEachOfTheNine()
+	public void Validate_WithAllFourFieldsInvalid_ReturnsExactlyOneFailureForEachOfTheFour()
 	{
 		// Arrange
-		var command = ToCommand(ExerciseInput.AllNineInvalid);
+		var command = ToCommand(ExerciseInput.AllFourInvalid);
 
 		// Act
 		var result = _validator.Validate(command);
 
 		// Assert
+		result.Errors.Should().HaveCount(4);
 		result.Errors
 			.Select(failure =>
-				ExerciseInput.ContractKey(failure.PropertyName))
+				failure.PropertyName)
 			.Should()
-			.BeEquivalentTo(ExerciseInput.FieldKeys);
+			.BeEquivalentTo(
+				[
+					nameof(CreateExerciseCommand.Name),
+					nameof(CreateExerciseCommand.PrimaryMuscles),
+					nameof(CreateExerciseCommand.SecondaryMuscles),
+					nameof(CreateExerciseCommand.Instructions)
+				]);
 	}
 
 	[Theory]
@@ -114,12 +121,7 @@ public class CreateExerciseCommandValidatorTests
 		new(
 			Owner,
 			input.Name,
-			input.Force,
-			input.Level,
-			input.Mechanic,
-			input.Equipment,
 			input.PrimaryMuscles,
 			input.SecondaryMuscles,
-			input.Instructions,
-			input.Category);
+			input.Instructions);
 }

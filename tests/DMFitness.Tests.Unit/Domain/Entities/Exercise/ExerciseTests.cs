@@ -7,7 +7,7 @@ namespace DMFitness.Tests.Unit.Domain.Entities.Exercise;
 public class ExerciseTests
 {
 	[Fact]
-	public void Constructor_WithValidArgumentsAndNullOptionals_StoresEveryValueAsGiven()
+	public void Constructor_WithValidArguments_StoresEveryValueAsGiven()
 	{
 		// Arrange
 		IReadOnlyList<string> primaryMuscles = ["abdominals", "hip flexors"];
@@ -18,52 +18,17 @@ public class ExerciseTests
 		var exercise = new ExerciseEntity(
 			"3_4_Sit-Up",
 			"3/4 Sit-Up",
-			null,
-			"beginner",
-			null,
-			null,
 			primaryMuscles,
 			secondaryMuscles,
-			instructions,
-			"strength");
+			instructions);
 
 		// Assert
 		exercise.Id.Should().Be(Guid.Empty);
 		exercise.SourceId.Should().Be("3_4_Sit-Up");
 		exercise.Name.Should().Be("3/4 Sit-Up");
-		exercise.Force.Should().BeNull();
-		exercise.Level.Should().Be("beginner");
-		exercise.Mechanic.Should().BeNull();
-		exercise.Equipment.Should().BeNull();
 		exercise.PrimaryMuscles.Should().Equal("abdominals", "hip flexors");
 		exercise.SecondaryMuscles.Should().Equal("obliques", "lower back", "quadriceps");
 		exercise.Instructions.Should().Equal("Lie on your back.", "Raise your torso.", "Lower slowly.");
-		exercise.Category.Should().Be("strength");
-	}
-
-	[Fact]
-	public void Constructor_WithEveryOptionalSupplied_StoresOptionalsAsGiven()
-	{
-		// Arrange
-		IReadOnlyList<string> primaryMuscles = ["biceps"];
-
-		// Act
-		var exercise = new ExerciseEntity(
-			"Dumbbell_Bicep_Curl",
-			"Dumbbell Bicep Curl",
-			"pull",
-			"beginner",
-			"isolation",
-			"dumbbell",
-			primaryMuscles,
-			[],
-			[],
-			"strength");
-
-		// Assert
-		exercise.Force.Should().Be("pull");
-		exercise.Mechanic.Should().Be("isolation");
-		exercise.Equipment.Should().Be("dumbbell");
 	}
 
 	[Fact]
@@ -74,14 +39,9 @@ public class ExerciseTests
 		var exercise = new ExerciseEntity(
 			"3_4_Sit-Up",
 			"3/4 Sit-Up",
-			null,
-			"beginner",
-			null,
-			null,
 			["abdominals"],
 			[],
-			["Lie on your back."],
-			"strength");
+			["Lie on your back."]);
 
 		// Assert
 		exercise.OwnerSubject.Should().BeNull();
@@ -99,14 +59,9 @@ public class ExerciseTests
 		var exercise = new ExerciseEntity(
 			"3_4_Sit-Up",
 			"3/4 Sit-Up",
-			null,
-			"beginner",
-			null,
-			null,
 			["abdominals"],
 			[],
-			instructions,
-			"strength");
+			instructions);
 
 		// Assert
 		exercise.Instructions.Should().Equal("Lie on your back.", "", "Lower slowly.");
@@ -119,12 +74,6 @@ public class ExerciseTests
 	[InlineData("name", null)]
 	[InlineData("name", "")]
 	[InlineData("name", "   ")]
-	[InlineData("level", null)]
-	[InlineData("level", "")]
-	[InlineData("level", "   ")]
-	[InlineData("category", null)]
-	[InlineData("category", "")]
-	[InlineData("category", "   ")]
 	public void Constructor_WithBlankRequiredString_ThrowsDomainExceptionNamingParameter(
 		string parameterName,
 		string? value)
@@ -168,14 +117,9 @@ public class ExerciseTests
 		return new ExerciseEntity(
 			parameterName == "sourceId" ? value! : "3_4_Sit-Up",
 			parameterName == "name" ? value! : "3/4 Sit-Up",
-			null,
-			parameterName == "level" ? value! : "beginner",
-			null,
-			null,
 			["abdominals"],
 			[],
-			["Lie on your back."],
-			parameterName == "category" ? value! : "strength");
+			["Lie on your back."]);
 	}
 
 	private static ExerciseEntity CreateWithNullList(string parameterName)
@@ -185,13 +129,8 @@ public class ExerciseTests
 		return new ExerciseEntity(
 			"3_4_Sit-Up",
 			"3/4 Sit-Up",
-			null,
-			"beginner",
-			null,
-			null,
 			parameterName == "primaryMuscles" ? null! : list,
 			parameterName == "secondaryMuscles" ? null! : list,
-			parameterName == "instructions" ? null! : list,
-			"strength");
+			parameterName == "instructions" ? null! : list);
 	}
 }

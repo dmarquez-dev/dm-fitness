@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using DMFitness.Application.Features.Exercises.DTOs;
 using DMFitness.Tests.Integration.Common;
@@ -153,71 +154,11 @@ public class ExerciseCatalogApiTests(
 	}
 
 	[Fact]
-	public async Task ListExercises_WithEquipment_ReturnsOnlyExercisesUsingIt()
+	public async Task ListExercises_WithSearchAndMuscle_ReturnsExercisesMatchingBoth()
 	{
 		// Arrange
 		var expectedCount = ExerciseSeedFile.Records.Count(record =>
-			record.Equipment == "barbell");
-
-		// Act
-		var items = await WithSessionAsync(browser =>
-			GetAllItemsAsync(
-				browser,
-				"equipment=barbell",
-				expectedCount));
-
-		// Assert
-		items.Should().HaveCount(expectedCount);
-		items.Should().OnlyContain(item =>
-			item.Equipment == "barbell");
-	}
-
-	[Fact]
-	public async Task ListExercises_WithLevel_ReturnsOnlyExercisesAtThatLevel()
-	{
-		// Arrange
-		var expectedCount = ExerciseSeedFile.Records.Count(record =>
-			record.Level == "expert");
-
-		// Act
-		var items = await WithSessionAsync(browser =>
-			GetAllItemsAsync(
-				browser,
-				"level=expert",
-				expectedCount));
-
-		// Assert
-		items.Should().HaveCount(expectedCount);
-		items.Should().OnlyContain(item =>
-			item.Level == "expert");
-	}
-
-	[Fact]
-	public async Task ListExercises_WithCategory_ReturnsOnlyExercisesInThatCategory()
-	{
-		// Arrange
-		var expectedCount = ExerciseSeedFile.Records.Count(record =>
-			record.Category == "cardio");
-
-		// Act
-		var items = await WithSessionAsync(browser =>
-			GetAllItemsAsync(
-				browser,
-				"category=cardio",
-				expectedCount));
-
-		// Assert
-		items.Should().HaveCount(expectedCount);
-		items.Should().OnlyContain(item =>
-			item.Category == "cardio");
-	}
-
-	[Fact]
-	public async Task ListExercises_WithSearchAndLevel_ReturnsExercisesMatchingBoth()
-	{
-		// Arrange
-		var expectedCount = ExerciseSeedFile.Records.Count(record =>
-			record.Level == "beginner"
+			record.PrimaryMuscles.Contains("biceps")
 			&& record.Name.Contains(
 				"curl",
 				StringComparison.OrdinalIgnoreCase));
@@ -226,10 +167,90 @@ public class ExerciseCatalogApiTests(
 		var page = await WithSessionAsync(browser =>
 			GetPageAsync(
 				browser,
-				"/api/exercises?search=curl&level=beginner"));
+				"/api/exercises?search=curl&muscle=biceps"));
 
 		// Assert
+		expectedCount.Should().BePositive();
 		page.TotalCount.Should().Be(expectedCount);
+	}
+
+	[Fact]
+	public async Task ListExercises_WithSourceCatalog_SerialisesEveryItemWithExactlyTheFourSummaryMembers()
+	{
+		// Arrange
+		var pageCount = (CatalogSize + LargestPageSize - 1) / LargestPageSize;
+
+		// Act
+		var items = await WithSessionAsync(async browser =>
+		{
+			var nodes = new List<JsonNode>();
+
+			for (var pageNumber = 1; pageNumber <= pageCount; pageNumber++)
+			{
+				using var response = await browser.GetAsync(
+					$"/api/exercises?source=catalog&pageSize={LargestPageSize}&page={pageNumber}",
+					TestContext.Current.CancellationToken);
+
+				response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+				var page = await ExerciseApiJson.ReadNodeAsync(response);
+
+				nodes.AddRange(
+					page["items"]!
+						.AsArray()
+						.Select(item =>
+							item!));
+			}
+
+			return nodes;
+		});
+
+		// Assert
+		items.Should().HaveCount(CatalogSize);
+		items.Should().AllSatisfy(item =>
+			MemberNames(item)
+				.Should()
+				.BeEquivalentTo(
+				[
+					"id",
+					"name",
+					"primaryMuscles",
+					"isCustom"
+				]));
+	}
+
+	[Fact]
+	public async Task GetExercise_ForACatalogExercise_SerialisesExactlyTheSixExerciseMembers()
+	{
+		// Act
+		var detail = await WithSessionAsync(async browser =>
+		{
+			var catalogItem = (await GetPageAsync(
+					browser,
+					"/api/exercises?source=catalog&pageSize=1"))
+				.Items
+				.Single();
+
+			using var response = await browser.GetAsync(
+				$"/api/exercises/{catalogItem.Id}",
+				TestContext.Current.CancellationToken);
+
+			response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+			return await ExerciseApiJson.ReadNodeAsync(response);
+		});
+
+		// Assert
+		detail["isCustom"]!.GetValue<bool>().Should().BeFalse();
+		MemberNames(detail).Should().BeEquivalentTo(
+		[
+			"id",
+			"name",
+			"primaryMuscles",
+			"secondaryMuscles",
+			"instructions",
+			"isCustom"
+		]);
 	}
 
 	[Fact]
@@ -333,14 +354,9 @@ public class ExerciseCatalogApiTests(
 			var actual = new ExerciseFields(
 				sourceId,
 				detail.Name,
-				detail.Force,
-				detail.Level,
-				detail.Mechanic,
-				detail.Equipment,
 				detail.PrimaryMuscles,
 				detail.SecondaryMuscles,
-				detail.Instructions,
-				detail.Category);
+				detail.Instructions);
 
 			actual.Should().BeEquivalentTo(
 				seedBySourceId[sourceId],
@@ -460,6 +476,23 @@ public class ExerciseCatalogApiTests(
 
 		return items;
 	}
+
+	/// <summary>
+	///		Returns the member names of a JSON object, in body order.
+	/// </summary>
+	/// <param name="node">
+	///		The JSON object.
+	/// </param>
+	/// <returns>
+	///		The member names.
+	/// </returns>
+	private static List<string> MemberNames(JsonNode node) =>
+		[
+			.. node
+				.AsObject()
+				.Select(member =>
+					member.Key)
+		];
 
 	private static async Task<T> ReadJsonAsync<T>(HttpResponseMessage response) =>
 		await response.Content.ReadFromJsonAsync<T>(

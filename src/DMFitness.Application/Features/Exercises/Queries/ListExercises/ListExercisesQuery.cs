@@ -16,15 +16,6 @@ namespace DMFitness.Application.Features.Exercises.Queries.ListExercises;
 /// <param name="Muscle">
 ///		The muscle to filter by, or null for no muscle filter.
 /// </param>
-/// <param name="Equipment">
-///		The equipment to filter by, or null for no equipment filter.
-/// </param>
-/// <param name="Level">
-///		The difficulty level to filter by, or null for no level filter.
-/// </param>
-/// <param name="Category">
-///		The category to filter by, or null for no category filter.
-/// </param>
 /// <param name="Source">
 ///		Whether the list holds the catalog and the caller's custom exercises, the catalog only, or the caller's custom exercises only.
 /// </param>
@@ -38,9 +29,6 @@ public record ListExercisesQuery(
 	string OwnerSubject,
 	string? Search,
 	string? Muscle,
-	string? Equipment,
-	string? Level,
-	string? Category,
 	ExerciseSource Source,
 	int Page,
 	int PageSize)

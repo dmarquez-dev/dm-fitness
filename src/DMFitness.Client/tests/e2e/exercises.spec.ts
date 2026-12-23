@@ -29,69 +29,14 @@ const SEED_LONGEST_WORD_INSTRUCTION =
 const LONG_INSTRUCTION = `${SEED_LONGEST_WORD_INSTRUCTION} ${SEED_LONGEST_INSTRUCTION}`.slice(0, 744)
 
 const CATALOG: ExerciseSummary[] = [
-  {
-    id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d01',
-    name: 'Barbell Curl',
-    level: 'beginner',
-    category: 'strength',
-    equipment: 'barbell',
-    primaryMuscles: ['biceps'],
-    isCustom: false,
-  },
-  {
-    id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d02',
-    name: 'Clean and Jerk',
-    level: 'expert',
-    category: 'olympic weightlifting',
-    equipment: 'barbell',
-    primaryMuscles: ['shoulders'],
-    isCustom: false,
-  },
-  {
-    id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d03',
-    name: 'Hammer Curls',
-    level: 'beginner',
-    category: 'strength',
-    equipment: 'dumbbell',
-    primaryMuscles: ['biceps'],
-    isCustom: false,
-  },
-  {
-    id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d04',
-    name: 'Leg Extensions',
-    level: 'beginner',
-    category: 'strength',
-    equipment: 'machine',
-    primaryMuscles: ['quadriceps'],
-    isCustom: false,
-  },
-  {
-    id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d05',
-    name: LONGEST_NAME,
-    level: 'intermediate',
-    category: 'strength',
-    equipment: 'barbell',
-    primaryMuscles: ['triceps'],
-    isCustom: false,
-  },
-  {
-    id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d06',
-    name: 'Rope Jumping',
-    level: 'intermediate',
-    category: 'cardio',
-    equipment: 'other',
-    primaryMuscles: ['quadriceps'],
-    isCustom: false,
-  },
-  {
-    id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d07',
-    name: 'Spider Curl',
-    level: 'beginner',
-    category: 'strength',
-    equipment: 'e-z curl bar',
-    primaryMuscles: ['biceps'],
-    isCustom: false,
-  },
+  { id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d01', name: 'Barbell Curl', primaryMuscles: ['biceps'], isCustom: false },
+  { id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d02', name: 'Clean and Jerk', primaryMuscles: ['shoulders'], isCustom: false },
+  { id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d08', name: 'Crunches', primaryMuscles: ['abdominals'], isCustom: false },
+  { id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d03', name: 'Hammer Curls', primaryMuscles: ['biceps'], isCustom: false },
+  { id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d04', name: 'Leg Extensions', primaryMuscles: ['quadriceps'], isCustom: false },
+  { id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d05', name: LONGEST_NAME, primaryMuscles: ['triceps'], isCustom: false },
+  { id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d06', name: 'Rope Jumping', primaryMuscles: ['quadriceps'], isCustom: false },
+  { id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d07', name: 'Spider Curl', primaryMuscles: ['biceps'], isCustom: false },
 ]
 
 const CURL_NAMES = ['Barbell Curl', 'Hammer Curls', 'Spider Curl']
@@ -104,13 +49,21 @@ function summary(name: string): ExerciseSummary {
 
 const longest = summary(LONGEST_NAME)
 
+// Barbell Curl's detail has primary muscles, secondary muscles and instructions; Leg Extensions' has
+// no secondary muscles.
+const withEverySection = summary('Barbell Curl')
+const withoutSecondary = summary('Leg Extensions')
+
+const SECONDARY_MUSCLES: Record<string, string[]> = {
+  [withEverySection.id]: ['forearms'],
+  [summary('Clean and Jerk').id]: ['hamstrings', 'quadriceps', 'triceps'],
+}
+
 // The detail of the longest-named exercise carries the long instructions, so one screen holds both.
 function detailOf(exercise: ExerciseSummary): Exercise {
   return {
     ...exercise,
-    force: 'push',
-    mechanic: 'isolation',
-    secondaryMuscles: [],
+    secondaryMuscles: SECONDARY_MUSCLES[exercise.id] ?? [],
     instructions:
       exercise.id === longest.id
         ? [LONG_INSTRUCTION, SEED_LONGEST_INSTRUCTION]
@@ -124,14 +77,14 @@ function byName(a: ExerciseSummary, b: ExerciseSummary) {
   return left < right ? -1 : left > right ? 1 : 0
 }
 
-// GET /api/exercises: every supplied filter combines with AND, search is a case-insensitive
-// substring of the name, items are ordered by name and paged.
+// GET /api/exercises: search and muscle combine with AND, search is a case-insensitive substring of
+// the name, muscle is one of the primary muscles, items are ordered by name and paged. Every stubbed
+// exercise is a catalog one, so source=mine matches none. Any other parameter is ignored, as the API
+// ignores it.
 function listPage(query: URLSearchParams): ExercisePage {
   const search = (query.get('search') ?? '').trim().toLowerCase()
   const muscle = query.get('muscle') ?? ''
-  const equipment = query.get('equipment') ?? ''
-  const level = query.get('level') ?? ''
-  const category = query.get('category') ?? ''
+  const source = query.get('source') ?? ''
   const page = Number(query.get('page') ?? '1')
   const pageSize = Number(query.get('pageSize') ?? '20')
 
@@ -139,9 +92,7 @@ function listPage(query: URLSearchParams): ExercisePage {
     (exercise) =>
       (search === '' || exercise.name.toLowerCase().includes(search)) &&
       (muscle === '' || exercise.primaryMuscles.includes(muscle)) &&
-      (equipment === '' || exercise.equipment === equipment) &&
-      (level === '' || exercise.level === level) &&
-      (category === '' || exercise.category === category),
+      source !== 'mine',
   ).sort(byName)
 
   return {
@@ -200,8 +151,36 @@ function searchBox(page: Page) {
   return page.getByRole('main').getByRole('searchbox', { name: 'Search exercises', exact: true })
 }
 
-function filter(page: Page, name: 'Category' | 'Equipment' | 'Level' | 'Muscle') {
+function filter(page: Page, name: 'Muscle' | 'Source') {
   return page.getByRole('main').getByRole('combobox', { name, exact: true })
+}
+
+// The locator matches exactly the given number of elements, whose accessible names are the given
+// names in document order: an extra, missing or reordered element fails.
+async function expectAccessibleNames(locator: Locator, names: string[]) {
+  await expect(locator).toHaveCount(names.length)
+  for (const [index, name] of names.entries()) {
+    await expect(locator.nth(index)).toHaveAccessibleName(name)
+  }
+}
+
+function detailList(page: Page, name: 'Instructions' | 'Primary muscles' | 'Secondary muscles') {
+  return page.getByRole('main').getByRole('list', { name, exact: true }).getByRole('listitem')
+}
+
+// Opens the path and returns the query string of the list request it sends, then selects Catalog in
+// Source and returns the page URL's query string after that change.
+async function openThenFilterBySource(page: Page, path: string) {
+  const request = waitForListRequest(page, {})
+  await page.goto(path)
+  const listQuery = new URL((await request).url()).search
+  await expect(exerciseLinks(page).first()).toBeVisible()
+
+  const filtered = waitForListRequest(page, { source: 'catalog' })
+  await filter(page, 'Source').selectOption('catalog')
+  await filtered
+  await expect(page).toHaveURL((url) => url.searchParams.get('source') === 'catalog')
+  return { listQuery, urlQueryAfterFilter: new URL(page.url()).search }
 }
 
 function exerciseLinks(page: Page) {
@@ -291,31 +270,62 @@ test.describe('browse, search and filter', () => {
     await expect(exerciseLinks(page)).toHaveText(CURL_NAMES)
   })
 
-  test('selecting expert in Level requests level=expert and lists only expert exercises', async ({ page }) => {
+  test('the list page comboboxes are exactly Source then Muscle', async ({ page }) => {
     await signedIn(page)
     await page.goto('/exercises')
     await expect(exerciseLink(page, LONGEST_NAME)).toBeVisible()
 
-    const request = waitForListRequest(page, { level: 'expert' })
-    await filter(page, 'Level').selectOption('expert')
-
-    expect(new URL((await request).url()).searchParams.get('level')).toBe('expert')
-    await expect(exerciseLinks(page)).toHaveText(['Clean and Jerk'])
-    await expect(page.getByRole('main').getByRole('status')).toHaveText('1 exercise')
+    await expectAccessibleNames(page.getByRole('main').getByRole('combobox'), ['Source', 'Muscle'])
   })
 
-  test('loading a deep link shows its search and level in the controls and requests both', async ({ page }) => {
+  test('a catalog list item shows only its name', async ({ page }) => {
+    await signedIn(page)
+    await page.goto('/exercises')
+    await expect(exerciseLink(page, LONGEST_NAME)).toBeVisible()
+
+    await expect(page.getByRole('main').getByRole('listitem')).toHaveText(
+      [...CATALOG].sort(byName).map((exercise) => exercise.name),
+    )
+  })
+
+  test('selecting biceps in Muscle requests muscle=biceps and lists only the biceps exercises', async ({ page }) => {
+    await signedIn(page)
+    await page.goto('/exercises')
+    await expect(exerciseLink(page, LONGEST_NAME)).toBeVisible()
+
+    const request = waitForListRequest(page, { muscle: 'biceps' })
+    await filter(page, 'Muscle').selectOption('biceps')
+
+    expect(new URL((await request).url()).searchParams.get('muscle')).toBe('biceps')
+    await expect(exerciseLinks(page)).toHaveText(CURL_NAMES)
+    await expect(page.getByRole('main').getByRole('status')).toHaveText('3 exercises')
+  })
+
+  test('loading a deep link shows its search and muscle in the controls and requests both', async ({ page }) => {
     await signedIn(page)
 
-    const request = waitForListRequest(page, { search: 'curl', level: 'beginner' })
-    await page.goto('/exercises?search=curl&level=beginner')
+    const request = waitForListRequest(page, { search: 'curl', muscle: 'biceps' })
+    await page.goto('/exercises?search=curl&muscle=biceps')
 
     const query = new URL((await request).url()).searchParams
     expect(query.get('search')).toBe('curl')
-    expect(query.get('level')).toBe('beginner')
+    expect(query.get('muscle')).toBe('biceps')
     await expect(searchBox(page)).toHaveValue('curl')
-    await expect(filter(page, 'Level')).toHaveValue('beginner')
+    await expect(filter(page, 'Muscle')).toHaveValue('biceps')
     await expect(exerciseLinks(page)).toHaveText(CURL_NAMES)
+  })
+
+  test('a retired filter key in the URL is neither requested nor kept: /exercises?muscle=biceps&level=expert behaves as /exercises?muscle=biceps', async ({
+    page,
+  }) => {
+    await signedIn(page)
+
+    const withRetiredKey = await openThenFilterBySource(page, '/exercises?muscle=biceps&level=expert')
+    const withoutRetiredKey = await openThenFilterBySource(page, '/exercises?muscle=biceps')
+
+    expect(new URLSearchParams(withoutRetiredKey.listQuery).get('muscle')).toBe('biceps')
+    expect(withRetiredKey.listQuery).toBe(withoutRetiredKey.listQuery)
+    expect(withRetiredKey.urlQueryAfterFilter).toBe(withoutRetiredKey.urlQueryAfterFilter)
   })
 })
 
@@ -333,6 +343,49 @@ test.describe('detail', () => {
     for (const instruction of detailOf(longest).instructions) {
       await expect(page.getByRole('main').getByText(instruction, { exact: true })).toBeVisible()
     }
+  })
+
+  test('a detail with primary muscles, secondary muscles and instructions shows each section with its items', async ({
+    page,
+  }) => {
+    await signedIn(page)
+    await page.goto(`/exercises/${withEverySection.id}`)
+    await expect(detailHeading(page, withEverySection.name)).toBeVisible()
+
+    await expect(detailList(page, 'Primary muscles')).toHaveText(['biceps'])
+    await expect(detailList(page, 'Secondary muscles')).toHaveText(['forearms'])
+    await expect(detailList(page, 'Instructions')).toHaveText([
+      'Perform Barbell Curl with control.',
+      'Repeat for the recommended amount of repetitions.',
+    ])
+  })
+
+  test('a detail with every section has no term and its level-2 headings are exactly Primary muscles, Secondary muscles, Instructions', async ({
+    page,
+  }) => {
+    await signedIn(page)
+    await page.goto(`/exercises/${withEverySection.id}`)
+    await expect(detailHeading(page, withEverySection.name)).toBeVisible()
+
+    await expect(page.getByRole('term')).toHaveCount(0)
+    await expectAccessibleNames(page.getByRole('main').getByRole('heading', { level: 2 }), [
+      'Primary muscles',
+      'Secondary muscles',
+      'Instructions',
+    ])
+  })
+
+  test('a detail without secondary muscles has level-2 headings exactly Primary muscles, Instructions', async ({
+    page,
+  }) => {
+    await signedIn(page)
+    await page.goto(`/exercises/${withoutSecondary.id}`)
+    await expect(detailHeading(page, withoutSecondary.name)).toBeVisible()
+
+    await expectAccessibleNames(page.getByRole('main').getByRole('heading', { level: 2 }), [
+      'Primary muscles',
+      'Instructions',
+    ])
   })
 
   test('browser back from a detail opened from a searched list restores that search', async ({ page }) => {
@@ -434,7 +487,7 @@ test.describe('accessible names', () => {
     await signedIn(page)
     await page.goto('/exercises')
     await expect(exerciseLink(page, LONGEST_NAME)).toBeVisible()
-    await expect(page.getByRole('main').getByRole('combobox')).toHaveCount(5)
+    await expect(page.getByRole('main').getByRole('combobox')).toHaveCount(2)
 
     expect(await expectEveryControlNamed(page)).toBeGreaterThan(0)
   })
@@ -470,18 +523,19 @@ test.describe('keyboard only', () => {
     await expect(exerciseLinks(page)).toHaveText(CURL_NAMES)
   })
 
-  test('Tab reaches Category and ArrowDown changes it, requesting that category', async ({ page }) => {
+  test('Tab reaches Muscle and ArrowDown changes it, requesting that muscle', async ({ page }) => {
     await signedIn(page)
     await page.goto('/exercises')
     await expect(exerciseLink(page, LONGEST_NAME)).toBeVisible()
 
-    await tabTo(page, filter(page, 'Category'))
-    const request = waitForListRequest(page, { category: 'cardio' })
+    // The first option after Any is the first muscle of the vocabulary, abdominals.
+    await tabTo(page, filter(page, 'Muscle'))
+    const request = waitForListRequest(page, { muscle: 'abdominals' })
     await page.keyboard.press('ArrowDown')
 
-    expect(new URL((await request).url()).searchParams.get('category')).toBe('cardio')
-    await expect(filter(page, 'Category')).toHaveValue('cardio')
-    await expect(exerciseLinks(page)).toHaveText(['Rope Jumping'])
+    expect(new URL((await request).url()).searchParams.get('muscle')).toBe('abdominals')
+    await expect(filter(page, 'Muscle')).toHaveValue('abdominals')
+    await expect(exerciseLinks(page)).toHaveText(['Crunches'])
   })
 
   test('Tab reaches an exercise link and Enter opens its detail', async ({ page }) => {

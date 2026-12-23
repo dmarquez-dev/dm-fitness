@@ -137,14 +137,9 @@ internal static class ExerciseSeeder
 			return new Exercise(
 				record.Id!,
 				record.Name!,
-				record.Force,
-				record.Level!,
-				record.Mechanic,
-				record.Equipment,
 				record.PrimaryMuscles!,
 				record.SecondaryMuscles!,
-				record.Instructions!,
-				record.Category!);
+				record.Instructions!);
 		}
 		catch (DomainException exception)
 		{

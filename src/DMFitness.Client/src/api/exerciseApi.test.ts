@@ -36,14 +36,9 @@ const emptyPage: ExercisePage = { items: [], page: 1, pageSize: 20, totalCount: 
 const exercise: Exercise = {
   id: 'Barbell_Curl',
   name: 'Barbell Curl',
-  force: 'pull',
-  level: 'beginner',
-  mechanic: 'isolation',
-  equipment: 'barbell',
   primaryMuscles: ['biceps'],
   secondaryMuscles: ['forearms'],
   instructions: ['Stand up.', 'Curl the bar.'],
-  category: 'strength',
   isCustom: false,
 }
 
@@ -51,14 +46,9 @@ const customId = '3f2504e0-4f89-41d3-9a0c-0305e82c3301'
 
 const input: ExerciseInput = {
   name: 'Garage Row',
-  force: 'pull',
-  level: 'intermediate',
-  mechanic: null,
-  equipment: 'dumbbell',
   primaryMuscles: ['middle back'],
   secondaryMuscles: [],
   instructions: ['Brace.', 'Row.'],
-  category: 'strength',
 }
 
 const saved: Exercise = { id: customId, ...input, isCustom: true }
@@ -87,25 +77,20 @@ describe('exerciseApi.list', () => {
     expect(result).toEqual(emptyPage)
   })
 
-  it('requests all eight params in the order search, muscle, equipment, level, category, source, page, pageSize', async () => {
+  it('requests all five params in the order search, muscle, source, page, pageSize', async () => {
     const fetchMock = stubFetch(() => jsonResponse(200, emptyPage))
     // Keys deliberately given in reverse order: the request order must not follow the object's.
     const params: ExerciseListParams = {
       pageSize: 20,
       page: 2,
       source: 'mine',
-      category: 'strength',
-      level: 'beginner',
-      equipment: 'barbell',
       muscle: 'biceps',
       search: 'curl',
     }
 
     await exerciseApi.list(params)
 
-    expect(requestedPath(fetchMock)).toBe(
-      '/api/exercises?search=curl&muscle=biceps&equipment=barbell&level=beginner&category=strength&source=mine&page=2&pageSize=20',
-    )
+    expect(requestedPath(fetchMock)).toBe('/api/exercises?search=curl&muscle=biceps&source=mine&page=2&pageSize=20')
   })
 
   it('omits source when it is undefined', async () => {
@@ -122,14 +107,12 @@ describe('exerciseApi.list', () => {
     await exerciseApi.list({
       search: '   ',
       muscle: '',
-      equipment: undefined,
-      level: '\t',
-      category: 'cardio',
+      source: undefined,
       page: undefined,
       pageSize: 10,
     })
 
-    expect(requestedPath(fetchMock)).toBe('/api/exercises?category=cardio&pageSize=10')
+    expect(requestedPath(fetchMock)).toBe('/api/exercises?pageSize=10')
   })
 
   it('URL-encodes values so a search of "a&b c" is sent as search=a%26b+c', async () => {

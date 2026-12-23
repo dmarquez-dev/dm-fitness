@@ -69,14 +69,9 @@ public class DeleteExerciseCommandHandlerTests
 		var exercise = Exercise.CreateCustom(
 			Owner,
 			"Banded Hip Thrust",
-			null,
-			"beginner",
-			null,
-			null,
 			[],
 			[],
-			[],
-			"strength");
+			[]);
 
 		_repository
 			.GetOwnedAsync(

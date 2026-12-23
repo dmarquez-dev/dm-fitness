@@ -30,7 +30,7 @@ public sealed class CreateExerciseCommandHandler(
 		CreateExerciseCommand command,
 		CancellationToken cancellationToken)
 	{
-		// The validator has rejected a null name, level or category before this handler runs.
+		// The validator has rejected a null name before this handler runs.
 		var name = command.Name!.Trim();
 
 		var nameTaken = await exerciseRepository.OwnerHasNameAsync(
@@ -47,14 +47,9 @@ public sealed class CreateExerciseCommandHandler(
 		var exercise = Exercise.CreateCustom(
 			command.OwnerSubject,
 			name,
-			command.Force,
-			command.Level!,
-			command.Mechanic,
-			command.Equipment,
 			command.PrimaryMuscles.ToStoredList(),
 			command.SecondaryMuscles.ToStoredList(),
-			command.Instructions.ToStoredList(),
-			command.Category!);
+			command.Instructions.ToStoredList());
 
 		exerciseRepository.Add(exercise);
 

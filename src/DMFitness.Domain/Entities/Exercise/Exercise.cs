@@ -22,18 +22,6 @@ public sealed partial class Exercise
 	/// <param name="name">
 	///		The display name of the exercise.
 	/// </param>
-	/// <param name="force">
-	///		The force the exercise applies, for example "pull", or null when the data set gives none.
-	/// </param>
-	/// <param name="level">
-	///		The difficulty level of the exercise, for example "beginner".
-	/// </param>
-	/// <param name="mechanic">
-	///		The mechanic of the exercise, for example "compound", or null when the data set gives none.
-	/// </param>
-	/// <param name="equipment">
-	///		The equipment the exercise needs, for example "dumbbell", or null when the data set gives none.
-	/// </param>
 	/// <param name="primaryMuscles">
 	///		The muscles the exercise mainly works, in the order the data set lists them.
 	/// </param>
@@ -43,25 +31,17 @@ public sealed partial class Exercise
 	/// <param name="instructions">
 	///		The steps for performing the exercise, in order.
 	/// </param>
-	/// <param name="category">
-	///		The category of the exercise, for example "strength".
-	/// </param>
 	/// <exception cref="DomainException">
-	///		Thrown when <paramref name="sourceId"/>, <paramref name="name"/>, <paramref name="level"/> or <paramref name="category"/> is null, empty or whitespace.
+	///		Thrown when <paramref name="sourceId"/> or <paramref name="name"/> is null, empty or whitespace.
 	///		Also thrown when <paramref name="primaryMuscles"/>, <paramref name="secondaryMuscles"/> or <paramref name="instructions"/> is null.
 	///		The message names the offending parameter.
 	/// </exception>
 	public Exercise(
 		string sourceId,
 		string name,
-		string? force,
-		string level,
-		string? mechanic,
-		string? equipment,
 		IReadOnlyList<string> primaryMuscles,
 		IReadOnlyList<string> secondaryMuscles,
-		IReadOnlyList<string> instructions,
-		string category)
+		IReadOnlyList<string> instructions)
 	{
 		RequireText(
 			sourceId,
@@ -70,14 +50,6 @@ public sealed partial class Exercise
 		RequireText(
 			name,
 			nameof(name));
-
-		RequireText(
-			level,
-			nameof(level));
-
-		RequireText(
-			category,
-			nameof(category));
 
 		RequireList(
 			primaryMuscles,
@@ -93,14 +65,9 @@ public sealed partial class Exercise
 
 		SourceId = sourceId;
 		Name = name;
-		Force = force;
-		Level = level;
-		Mechanic = mechanic;
-		Equipment = equipment;
 		PrimaryMuscles = primaryMuscles;
 		SecondaryMuscles = secondaryMuscles;
 		Instructions = instructions;
-		Category = category;
 
 		static void RequireText(
 			string? value,
@@ -128,24 +95,14 @@ public sealed partial class Exercise
 	// materializes a row, so a custom row's null SourceId never reaches the catalog constructor's checks.
 	private Exercise(
 		string name,
-		string? force,
-		string level,
-		string? mechanic,
-		string? equipment,
 		IReadOnlyList<string> primaryMuscles,
 		IReadOnlyList<string> secondaryMuscles,
-		IReadOnlyList<string> instructions,
-		string category)
+		IReadOnlyList<string> instructions)
 	{
 		Name = name;
-		Force = force;
-		Level = level;
-		Mechanic = mechanic;
-		Equipment = equipment;
 		PrimaryMuscles = primaryMuscles;
 		SecondaryMuscles = secondaryMuscles;
 		Instructions = instructions;
-		Category = category;
 	}
 
 	/// <summary>
@@ -166,26 +123,6 @@ public sealed partial class Exercise
 	public string Name { get; private set; }
 
 	/// <summary>
-	///		Gets the force the exercise applies, or null when the data set gives none.
-	/// </summary>
-	public string? Force { get; private set; }
-
-	/// <summary>
-	///		Gets the difficulty level of the exercise.
-	/// </summary>
-	public string Level { get; private set; }
-
-	/// <summary>
-	///		Gets the mechanic of the exercise, or null when the data set gives none.
-	/// </summary>
-	public string? Mechanic { get; private set; }
-
-	/// <summary>
-	///		Gets the equipment the exercise needs, or null when the data set gives none.
-	/// </summary>
-	public string? Equipment { get; private set; }
-
-	/// <summary>
 	///		Gets the muscles the exercise mainly works, in the order the data set lists them.
 	/// </summary>
 	public IReadOnlyList<string> PrimaryMuscles { get; private set; }
@@ -199,9 +136,4 @@ public sealed partial class Exercise
 	///		Gets the steps for performing the exercise, in order.
 	/// </summary>
 	public IReadOnlyList<string> Instructions { get; private set; }
-
-	/// <summary>
-	///		Gets the category of the exercise.
-	/// </summary>
-	public string Category { get; private set; }
 }

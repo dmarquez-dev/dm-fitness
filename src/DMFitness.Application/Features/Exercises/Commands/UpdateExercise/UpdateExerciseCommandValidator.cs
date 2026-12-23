@@ -11,7 +11,7 @@ public sealed class UpdateExerciseCommandValidator
 	: AbstractValidator<UpdateExerciseCommand>
 {
 	/// <summary>
-	///		Initializes a new instance of <see cref="UpdateExerciseCommandValidator"/> with one policy rule for the owner and for each of the nine fields.
+	///		Initializes a new instance of <see cref="UpdateExerciseCommandValidator"/> with one policy rule for the owner and for each of the four fields.
 	/// </summary>
 	public UpdateExerciseCommandValidator()
 	{
@@ -24,22 +24,6 @@ public sealed class UpdateExerciseCommandValidator
 			.SatisfiesPolicy(ExercisePolicy.ValidateName);
 
 		RuleFor(command =>
-			command.Force)
-			.SatisfiesPolicy(ExercisePolicy.ValidateForce);
-
-		RuleFor(command =>
-			command.Level)
-			.SatisfiesPolicy(ExercisePolicy.ValidateLevel);
-
-		RuleFor(command =>
-			command.Mechanic)
-			.SatisfiesPolicy(ExercisePolicy.ValidateMechanic);
-
-		RuleFor(command =>
-			command.Equipment)
-			.SatisfiesPolicy(ExercisePolicy.ValidateEquipment);
-
-		RuleFor(command =>
 			command.PrimaryMuscles)
 			.SatisfiesPolicy(ExercisePolicy.ValidatePrimaryMuscles);
 
@@ -50,9 +34,5 @@ public sealed class UpdateExerciseCommandValidator
 		RuleFor(command =>
 			command.Instructions)
 			.SatisfiesPolicy(ExercisePolicy.ValidateInstructions);
-
-		RuleFor(command =>
-			command.Category)
-			.SatisfiesPolicy(ExercisePolicy.ValidateCategory);
 	}
 }

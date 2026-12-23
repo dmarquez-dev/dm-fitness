@@ -1,11 +1,11 @@
 using DMFitness.Tests.Integration.Common.SqlServer;
 using Microsoft.Data.SqlClient;
-using Microsoft.EntityFrameworkCore;
 
 namespace DMFitness.Tests.Integration.Persistence;
 
 /// <summary>
 ///		Covers the migration AddCustomExercises applied to a database that already holds the catalog, and reverted from one.
+///		Every test brings its database to AddCustomExercises explicitly, never to the latest migration, so a later migration cannot change what these tests cover.
 ///		Each test gets its own database, created before the test and dropped after it; a test that needs a second database creates and drops it itself.
 /// </summary>
 public class AddCustomExercisesMigrationTests
@@ -46,7 +46,7 @@ public class AddCustomExercisesMigrationTests
 	}
 
 	[Fact]
-	public async Task MigrateAsync_FromAddDataProtectionKeysHoldingTheCatalog_KeepsEveryRowFieldForFieldWithNoOwner()
+	public async Task MigrateToAsync_AddCustomExercisesFromAddDataProtectionKeysHoldingTheCatalog_KeepsEveryRowFieldForFieldWithNoOwner()
 	{
 		// Arrange
 		await ExerciseMigrations.ApplyScriptAsync(
@@ -54,7 +54,7 @@ public class AddCustomExercisesMigrationTests
 			ExerciseMigrations.AddDataProtectionKeys,
 			TestContext.Current.CancellationToken);
 
-		await ExerciseTable.InsertCatalogAsync(
+		await ExerciseTable.InsertCatalogWithRetiredColumnsAsync(
 			Database.ConnectionString,
 			ExerciseSeedFile.Records,
 			TestContext.Current.CancellationToken);
@@ -66,11 +66,15 @@ public class AddCustomExercisesMigrationTests
 				StringComparer.Ordinal)
 			.ToList();
 
+		var retiredBefore = await ExerciseTable.ReadRetiredColumnsAsync(
+			Database.ConnectionString,
+			TestContext.Current.CancellationToken);
+
 		// Act
-		await using (var context = Database.CreateContext())
-		{
-			await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
-		}
+		await ExerciseMigrations.MigrateToAsync(
+			Database,
+			ExerciseMigrations.AddCustomExercises,
+			TestContext.Current.CancellationToken);
 
 		// Assert
 		var actual = (await ExerciseTable.ReadAllAsync(
@@ -88,6 +92,10 @@ public class AddCustomExercisesMigrationTests
 			Database.ConnectionString,
 			TestContext.Current.CancellationToken);
 
+		var retiredAfter = await ExerciseTable.ReadRetiredColumnsAsync(
+			Database.ConnectionString,
+			TestContext.Current.CancellationToken);
+
 		var applied = await ExerciseMigrations.ReadAppliedAsync(
 			Database,
 			TestContext.Current.CancellationToken);
@@ -100,6 +108,7 @@ public class AddCustomExercisesMigrationTests
 				options.WithStrictOrdering());
 		stored.Should().OnlyContain(row =>
 			row.OwnerSubject == null);
+		retiredAfter.Should().Equal(retiredBefore);
 	}
 
 	[Fact]
@@ -121,10 +130,10 @@ public class AddCustomExercisesMigrationTests
 			previousDatabase.ConnectionString,
 			TestContext.Current.CancellationToken);
 
-		await using (var context = Database.CreateContext())
-		{
-			await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
-		}
+		// The seeding that follows the revert inserts every missing catalog row through the current model, which cannot fill the earlier schema's required columns, so the database holds the catalog.
+		await ExerciseMigrations.MigrateToAddCustomExercisesWithCatalogAsync(
+			Database,
+			TestContext.Current.CancellationToken);
 
 		// Act
 		await ExerciseMigrations.MigrateToAsync(
@@ -160,12 +169,11 @@ public class AddCustomExercisesMigrationTests
 	public async Task MigrateToAsync_AddDataProtectionKeysWithACustomRow_FailsAndChangesNothing()
 	{
 		// Arrange
-		await using (var context = Database.CreateContext())
-		{
-			await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
-		}
+		await ExerciseMigrations.MigrateToAddCustomExercisesWithCatalogAsync(
+			Database,
+			TestContext.Current.CancellationToken);
 
-		await ExerciseTable.InsertAsync(
+		await ExerciseTable.InsertWithRetiredColumnsAsync(
 			Database.ConnectionString,
 			null,
 			Guid.NewGuid().ToString(),

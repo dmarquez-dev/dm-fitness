@@ -73,71 +73,6 @@ public static class ExercisePolicy
 	}
 
 	/// <summary>
-	///		Validates a difficulty level.
-	///		It is invalid when null or not one of <see cref="ExerciseVocabulary.Levels"/>.
-	/// </summary>
-	/// <param name="level">
-	///		The level to validate.
-	/// </param>
-	public static PolicyResult ValidateLevel(string? level) =>
-		ValidateRequiredValue(
-			level,
-			ExerciseVocabulary.Levels,
-			"level");
-
-	/// <summary>
-	///		Validates a category.
-	///		It is invalid when null or not one of <see cref="ExerciseVocabulary.Categories"/>.
-	/// </summary>
-	/// <param name="category">
-	///		The category to validate.
-	/// </param>
-	public static PolicyResult ValidateCategory(string? category) =>
-		ValidateRequiredValue(
-			category,
-			ExerciseVocabulary.Categories,
-			"category");
-
-	/// <summary>
-	///		Validates a force.
-	///		It is valid when null, and otherwise invalid when not one of <see cref="ExerciseVocabulary.Forces"/>.
-	/// </summary>
-	/// <param name="force">
-	///		The force to validate.
-	/// </param>
-	public static PolicyResult ValidateForce(string? force) =>
-		ValidateOptionalValue(
-			force,
-			ExerciseVocabulary.Forces,
-			"force");
-
-	/// <summary>
-	///		Validates a mechanic.
-	///		It is valid when null, and otherwise invalid when not one of <see cref="ExerciseVocabulary.Mechanics"/>.
-	/// </summary>
-	/// <param name="mechanic">
-	///		The mechanic to validate.
-	/// </param>
-	public static PolicyResult ValidateMechanic(string? mechanic) =>
-		ValidateOptionalValue(
-			mechanic,
-			ExerciseVocabulary.Mechanics,
-			"mechanic");
-
-	/// <summary>
-	///		Validates an equipment value.
-	///		It is valid when null, and otherwise invalid when not one of <see cref="ExerciseVocabulary.Equipment"/>.
-	/// </summary>
-	/// <param name="equipment">
-	///		The equipment to validate.
-	/// </param>
-	public static PolicyResult ValidateEquipment(string? equipment) =>
-		ValidateOptionalValue(
-			equipment,
-			ExerciseVocabulary.Equipment,
-			"equipment");
-
-	/// <summary>
 	///		Validates the list of muscles an exercise mainly works.
 	///		A null list is valid and means the empty list.
 	///		It is invalid when an element is null or not one of <see cref="ExerciseVocabulary.Muscles"/>, or when a muscle appears more than once.
@@ -195,46 +130,6 @@ public static class ExercisePolicy
 			{
 				return PolicyResult.Invalid($"instructions must not hold a step longer than {InstructionMaxLength} characters; step {index + 1} has {step.Length}.");
 			}
-		}
-
-		return PolicyResult.Valid();
-	}
-
-	private static PolicyResult ValidateRequiredValue(
-		string? value,
-		IReadOnlyList<string> vocabulary,
-		string fieldName)
-	{
-		var isKnown = value is not null
-			&& vocabulary.Contains(
-				value,
-				StringComparer.Ordinal);
-
-		if (!isKnown)
-		{
-			return PolicyResult.Invalid($"{fieldName} must be one of: {string.Join(", ", vocabulary)}.");
-		}
-
-		return PolicyResult.Valid();
-	}
-
-	private static PolicyResult ValidateOptionalValue(
-		string? value,
-		IReadOnlyList<string> vocabulary,
-		string fieldName)
-	{
-		if (value is null)
-		{
-			return PolicyResult.Valid();
-		}
-
-		var isKnown = vocabulary.Contains(
-			value,
-			StringComparer.Ordinal);
-
-		if (!isKnown)
-		{
-			return PolicyResult.Invalid($"{fieldName} must be null or one of: {string.Join(", ", vocabulary)}.");
 		}
 
 		return PolicyResult.Valid();

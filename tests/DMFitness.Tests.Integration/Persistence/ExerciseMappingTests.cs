@@ -54,14 +54,9 @@ public class ExerciseMappingTests
 		var exercise = Exercise.CreateCustom(
 			"owner-subject",
 			"  Cable Fly  ",
-			"push",
-			"beginner",
-			"isolation",
-			"cable",
 			["chest"],
 			["shoulders", "triceps"],
-			["Stand between the pulleys.", "Bring the handles together."],
-			"strength");
+			["Stand between the pulleys.", "Bring the handles together."]);
 
 		// Act
 		await using (var context = Database.CreateContext())
@@ -95,14 +90,9 @@ public class ExerciseMappingTests
 		var exercise = Exercise.CreateCustom(
 			"owner-subject",
 			"Cable Fly",
-			null,
-			"beginner",
-			null,
-			null,
 			[],
 			[],
-			[],
-			"strength");
+			[]);
 
 		await using (var context = Database.CreateContext())
 		{
@@ -121,14 +111,9 @@ public class ExerciseMappingTests
 
 			tracked.Update(
 				"Low Cable Fly",
-				"push",
-				"intermediate",
-				"isolation",
-				"cable",
 				["chest"],
-				[],
-				["Set the pulleys low."],
-				"strength");
+				["shoulders"],
+				["Set the pulleys low."]);
 
 			await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 		}
@@ -141,7 +126,8 @@ public class ExerciseMappingTests
 				row.Id == exercise.Id);
 
 		stored.Name.Should().Be("Low Cable Fly");
-		stored.Level.Should().Be("intermediate");
+		stored.PrimaryMuscles.Should().Be("[\"chest\"]");
+		stored.SecondaryMuscles.Should().Be("[\"shoulders\"]");
 		stored.Instructions.Should().Be("[\"Set the pulleys low.\"]");
 		stored.OwnerSubject.Should().Be("owner-subject");
 		stored.SourceId.Should().BeNull();

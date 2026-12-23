@@ -16,28 +16,18 @@ const mockExerciseApi = vi.mocked(exerciseApi)
 const curl: Exercise = {
   id: 'Barbell_Curl',
   name: 'Barbell Curl',
-  force: 'pull',
-  level: 'beginner',
-  mechanic: 'isolation',
-  equipment: 'barbell',
   primaryMuscles: ['biceps'],
   secondaryMuscles: ['forearms'],
   instructions: ['Stand up holding the bar.', 'Curl the weights forward.', 'Slowly lower the bar.'],
-  category: 'strength',
   isCustom: false,
 }
 
 const myPress: Exercise = {
   id: '6f1c2a9e-1d2b-4c3a-9e8f-0a1b2c3d4e5f',
   name: 'My Band Press',
-  force: 'push',
-  level: 'beginner',
-  mechanic: 'compound',
-  equipment: 'bands',
   primaryMuscles: ['chest'],
   secondaryMuscles: [],
   instructions: ['Anchor the band.', 'Press forward.'],
-  category: 'strength',
   isCustom: true,
 }
 
@@ -62,18 +52,31 @@ describe('ExerciseDetailPage', () => {
     expect(screen.getByRole('list', { name: 'Secondary muscles' })).toHaveTextContent('forearms')
   })
 
-  it('never shows the text null for missing force, mechanic and equipment', async () => {
-    mockExerciseApi.get.mockResolvedValue({ ...curl, force: null, mechanic: null, equipment: null, secondaryMuscles: [] })
+  it('shows no description term and exactly the Primary muscles, Secondary muscles and Instructions headings', async () => {
+    mockExerciseApi.get.mockResolvedValue(curl)
 
     renderDetail()
 
     const main = await screen.findByRole('main')
     await within(main).findByRole('heading', { level: 1, name: 'Barbell Curl' })
-    expect(main).not.toHaveTextContent(/null/i)
-    expect(within(main).queryByText('Force')).not.toBeInTheDocument()
-    expect(within(main).queryByText('Mechanic')).not.toBeInTheDocument()
-    expect(within(main).queryByText('Equipment')).not.toBeInTheDocument()
+    expect(within(main).queryAllByRole('term')).toHaveLength(0)
+    const headings = within(main).getAllByRole('heading', { level: 2 })
+    expect(headings).toHaveLength(3)
+    expect(headings[0]).toBe(within(main).getByRole('heading', { name: 'Primary muscles' }))
+    expect(headings[1]).toBe(within(main).getByRole('heading', { name: 'Secondary muscles' }))
+    expect(headings[2]).toBe(within(main).getByRole('heading', { name: 'Instructions' }))
+  })
+
+  it('shows no Secondary muscles and no Instructions heading when the exercise has neither', async () => {
+    mockExerciseApi.get.mockResolvedValue({ ...curl, secondaryMuscles: [], instructions: [] })
+
+    renderDetail()
+
+    const main = await screen.findByRole('main')
+    await within(main).findByRole('heading', { level: 1, name: 'Barbell Curl' })
+    expect(within(main).getByRole('heading', { name: 'Primary muscles' })).toBeInTheDocument()
     expect(within(main).queryByRole('heading', { name: 'Secondary muscles' })).not.toBeInTheDocument()
+    expect(within(main).queryByRole('heading', { name: 'Instructions' })).not.toBeInTheDocument()
   })
 
   it('shows Exercise not found and the back link when no exercise has the id', async () => {

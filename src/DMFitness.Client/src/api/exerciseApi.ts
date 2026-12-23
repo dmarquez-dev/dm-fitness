@@ -3,9 +3,7 @@ import type { Exercise, ExerciseInput, ExerciseListParams, ExercisePage } from '
 import { ApiError, apiClient } from './client'
 
 // The order the API documents its query parameters in; the query string follows it, not the object's key order.
-const LIST_PARAM_ORDER = [
-  'search', 'muscle', 'equipment', 'level', 'category', 'source', 'page', 'pageSize',
-] as const
+const LIST_PARAM_ORDER = ['search', 'muscle', 'source', 'page', 'pageSize'] as const
 
 const exercisePath = (id: string) => `/api/exercises/${encodeURIComponent(id)}`
 

@@ -112,15 +112,6 @@ public static class ExerciseEndpoints
 	/// <param name="muscle">
 	///		The primary muscle to filter by.
 	/// </param>
-	/// <param name="equipment">
-	///		The equipment to filter by.
-	/// </param>
-	/// <param name="level">
-	///		The level to filter by.
-	/// </param>
-	/// <param name="category">
-	///		The category to filter by.
-	/// </param>
 	/// <param name="source">
 	///		Absent for the catalog and the caller's own custom exercises, "catalog" for the catalog only, or "mine" for the caller's own only, matched exactly.
 	///		Any other value, the empty string included, is reported in the errors.
@@ -148,9 +139,6 @@ public static class ExerciseEndpoints
 	private static async Task<Results<Ok<ExercisePageDto>, ValidationProblem>> ListExercisesAsync(
 		string? search,
 		string? muscle,
-		string? equipment,
-		string? level,
-		string? category,
 		string? source,
 		string? page,
 		string? pageSize,
@@ -197,9 +185,6 @@ public static class ExerciseEndpoints
 			ownerSubject,
 			search,
 			muscle,
-			equipment,
-			level,
-			category,
 			exerciseSource,
 			pageNumber,
 			pageSizeNumber);
@@ -239,14 +224,9 @@ public static class ExerciseEndpoints
 		var command = new CreateExerciseCommand(
 			RequireSubject(currentUser),
 			request.Name,
-			request.Force,
-			request.Level,
-			request.Mechanic,
-			request.Equipment,
 			request.PrimaryMuscles,
 			request.SecondaryMuscles,
-			request.Instructions,
-			request.Category);
+			request.Instructions);
 
 		var result = await dispatcher.SendAsync(
 			command,
@@ -350,14 +330,9 @@ public static class ExerciseEndpoints
 			exerciseId,
 			ownerSubject,
 			request.Name,
-			request.Force,
-			request.Level,
-			request.Mechanic,
-			request.Equipment,
 			request.PrimaryMuscles,
 			request.SecondaryMuscles,
-			request.Instructions,
-			request.Category);
+			request.Instructions);
 
 		var result = await dispatcher.SendAsync(
 			command,

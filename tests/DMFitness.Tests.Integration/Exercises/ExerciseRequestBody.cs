@@ -9,7 +9,7 @@ public static class ExerciseRequestBody
 {
 	/// <summary>
 	///		Gets one row per field rule a body can break, as the field's errors key and the way it is broken; <see cref="Breaking"/> builds each.
-	///		The rows cover every rule of the body's fields: a blank or too long name, every enumerated value outside its vocabulary, too many, blank or too long instruction steps, a muscle repeated in one list, and a missing name, level or category.
+	///		The rows cover every rule of the body's four fields: a missing, null, blank or too long name, a muscle outside the vocabulary or repeated in one list, and too many, blank or too long instruction steps.
 	/// </summary>
 	public static TheoryData<string, string> BrokenRules =>
 		new()
@@ -19,14 +19,6 @@ public static class ExerciseRequestBody
 			{ "name", "too-long-after-trimming" },
 			{ "name", "missing" },
 			{ "name", "null" },
-			{ "level", "outside-vocabulary" },
-			{ "level", "missing" },
-			{ "category", "outside-vocabulary" },
-			{ "category", "missing" },
-			{ "force", "outside-vocabulary" },
-			{ "force", "empty-string" },
-			{ "mechanic", "outside-vocabulary" },
-			{ "equipment", "outside-vocabulary" },
 			{ "primaryMuscles", "outside-vocabulary" },
 			{ "primaryMuscles", "repeated" },
 			{ "secondaryMuscles", "outside-vocabulary" },
@@ -38,19 +30,14 @@ public static class ExerciseRequestBody
 		};
 
 	/// <summary>
-	///		Gets the nine errors keys of a body, one per field.
+	///		Gets the four errors keys of a body, one per field.
 	/// </summary>
 	public static IReadOnlyList<string> FieldKeys { get; } =
 	[
 		"name",
-		"force",
-		"level",
-		"mechanic",
-		"equipment",
 		"primaryMuscles",
 		"secondaryMuscles",
-		"instructions",
-		"category"
+		"instructions"
 	];
 
 	/// <summary>
@@ -66,18 +53,13 @@ public static class ExerciseRequestBody
 		new()
 		{
 			["name"] = name,
-			["force"] = "push",
-			["level"] = "beginner",
-			["mechanic"] = "compound",
-			["equipment"] = "cable",
 			["primaryMuscles"] = new JsonArray("chest"),
 			["secondaryMuscles"] = new JsonArray(
 				"shoulders",
 				"triceps"),
 			["instructions"] = new JsonArray(
 				"Stand between the pulleys.",
-				"Bring the handles together in front of the chest."),
-			["category"] = "strength"
+				"Bring the handles together in front of the chest.")
 		};
 
 	/// <summary>
@@ -93,10 +75,6 @@ public static class ExerciseRequestBody
 		new()
 		{
 			["name"] = name,
-			["force"] = "pull",
-			["level"] = "expert",
-			["mechanic"] = "isolation",
-			["equipment"] = "dumbbell",
 			["primaryMuscles"] = new JsonArray(
 				"biceps",
 				"forearms"),
@@ -104,8 +82,7 @@ public static class ExerciseRequestBody
 			["instructions"] = new JsonArray(
 				"Hold the dumbbells at your sides.",
 				"Curl them up.",
-				"Lower them slowly."),
-			["category"] = "powerlifting"
+				"Lower them slowly.")
 		};
 
 	/// <summary>
@@ -149,23 +126,8 @@ public static class ExerciseRequestBody
 			case ("name", "null"):
 				body["name"] = null;
 				break;
-			case ("level", "outside-vocabulary"):
-				body["level"] = "Beginner";
-				break;
-			case ("category", "outside-vocabulary"):
-				body["category"] = "crossfit";
-				break;
-			case ("force", "outside-vocabulary"):
-				body["force"] = "press";
-				break;
-			case ("force", "empty-string"):
-				body["force"] = string.Empty;
-				break;
-			case ("mechanic", "outside-vocabulary"):
-				body["mechanic"] = "isolated";
-				break;
-			case ("equipment", "outside-vocabulary"):
-				body["equipment"] = "smith machine";
+			case ("name", "missing"):
+				body.Remove("name");
 				break;
 			case ("primaryMuscles" or "secondaryMuscles", "outside-vocabulary"):
 				body[key] = new JsonArray(
@@ -206,9 +168,6 @@ public static class ExerciseRequestBody
 						'a',
 						1001));
 				break;
-			case ("name" or "level" or "category", "missing"):
-				body.Remove(key);
-				break;
 			default:
 				throw new ArgumentOutOfRangeException(
 					nameof(variant),
@@ -219,7 +178,7 @@ public static class ExerciseRequestBody
 	}
 
 	/// <summary>
-	///		Builds a body that breaks a rule of every one of the nine fields.
+	///		Builds a body that breaks a rule of every one of the four fields.
 	/// </summary>
 	/// <returns>
 	///		The body.
@@ -228,15 +187,10 @@ public static class ExerciseRequestBody
 		new()
 		{
 			["name"] = "  ",
-			["force"] = "press",
-			["level"] = "novice",
-			["mechanic"] = "isolated",
-			["equipment"] = "smith machine",
 			["primaryMuscles"] = new JsonArray("pecs"),
 			["secondaryMuscles"] = new JsonArray(
 				"lats",
 				"lats"),
-			["instructions"] = new JsonArray(string.Empty),
-			["category"] = "crossfit"
+			["instructions"] = new JsonArray(string.Empty)
 		};
 }

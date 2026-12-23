@@ -6,13 +6,8 @@ import { type FieldErrors, useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import {
-  EXERCISE_CATEGORIES,
-  EXERCISE_EQUIPMENT,
-  EXERCISE_FORCES,
   EXERCISE_INSTRUCTION_MAX_LENGTH,
   EXERCISE_INSTRUCTIONS_MAX_COUNT,
-  EXERCISE_LEVELS,
-  EXERCISE_MECHANICS,
   EXERCISE_MUSCLES,
   EXERCISE_NAME_MAX_LENGTH,
   type Exercise,
@@ -22,7 +17,6 @@ import { ApiError } from '../api/client'
 
 import { ExerciseFieldError } from './ExerciseFieldError'
 import { ExerciseMuscleGroup } from './ExerciseMuscleGroup'
-import { ExerciseSelectField } from './ExerciseSelectField'
 
 const focusRingClassName = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700'
 const textControlClassName = `min-h-6 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 py-1.5 aria-invalid:border-red-700 ${focusRingClassName}`
@@ -33,13 +27,6 @@ const DUPLICATE_NAME_MESSAGE = 'You already have a custom exercise with this nam
 const NOT_FOUND_MESSAGE = 'This exercise no longer exists.'
 const SAVE_FAILED_MESSAGE = 'Could not save the exercise. Try again later.'
 
-// An optional choice is '' in the form and null in the request.
-const optionalChoice = <T extends readonly [string, ...string[]]>(values: T) =>
-  z
-    .string()
-    .transform((value) => (value === '' ? null : value))
-    .pipe(z.enum(values).nullable())
-
 const muscles = z.array(z.string()).pipe(z.array(z.enum(EXERCISE_MUSCLES)))
 
 // The form's one schema. Its output is the request body: one trimmed step per non-blank line.
@@ -49,11 +36,6 @@ const exerciseFormSchema = z.object({
     .trim()
     .min(1, { error: 'Enter a name.' })
     .max(EXERCISE_NAME_MAX_LENGTH, { error: `Name must be at most ${EXERCISE_NAME_MAX_LENGTH} characters.` }),
-  level: z.string().pipe(z.enum(EXERCISE_LEVELS, { error: 'Choose a level.' })),
-  category: z.string().pipe(z.enum(EXERCISE_CATEGORIES, { error: 'Choose a category.' })),
-  force: optionalChoice(EXERCISE_FORCES),
-  mechanic: optionalChoice(EXERCISE_MECHANICS),
-  equipment: optionalChoice(EXERCISE_EQUIPMENT),
   primaryMuscles: muscles,
   secondaryMuscles: muscles,
   instructions: z
@@ -77,9 +59,7 @@ type FieldName = keyof ExerciseFormValues
 
 // Form order, which focus follows to the first error. Each name is also the key the API's 400
 // errors use for that field.
-const FIELD_ORDER: readonly FieldName[] = [
-  'name', 'level', 'category', 'force', 'mechanic', 'equipment', 'primaryMuscles', 'secondaryMuscles', 'instructions',
-]
+const FIELD_ORDER: readonly FieldName[] = ['name', 'primaryMuscles', 'secondaryMuscles', 'instructions']
 
 function isFieldName(key: string): key is FieldName {
   return (FIELD_ORDER as readonly string[]).includes(key)
@@ -88,11 +68,6 @@ function isFieldName(key: string): key is FieldName {
 function formValues(exercise: Exercise | undefined): ExerciseFormValues {
   return {
     name: exercise?.name ?? '',
-    level: exercise?.level ?? '',
-    category: exercise?.category ?? '',
-    force: exercise?.force ?? '',
-    mechanic: exercise?.mechanic ?? '',
-    equipment: exercise?.equipment ?? '',
     primaryMuscles: exercise?.primaryMuscles ?? [],
     secondaryMuscles: exercise?.secondaryMuscles ?? [],
     instructions: exercise?.instructions.join('\n') ?? '',
@@ -192,43 +167,6 @@ export function ExerciseForm({ exercise, onSave }: ExerciseFormProps) {
           className={textControlClassName}
         />
         <ExerciseFieldError id={nameErrorId} message={nameError} />
-      </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <ExerciseSelectField
-          label="Level"
-          emptyLabel="Choose a level"
-          options={EXERCISE_LEVELS}
-          registration={register('level')}
-          error={message('level')}
-        />
-        <ExerciseSelectField
-          label="Category"
-          emptyLabel="Choose a category"
-          options={EXERCISE_CATEGORIES}
-          registration={register('category')}
-          error={message('category')}
-        />
-        <ExerciseSelectField
-          label="Force"
-          emptyLabel="None"
-          options={EXERCISE_FORCES}
-          registration={register('force')}
-          error={message('force')}
-        />
-        <ExerciseSelectField
-          label="Mechanic"
-          emptyLabel="None"
-          options={EXERCISE_MECHANICS}
-          registration={register('mechanic')}
-          error={message('mechanic')}
-        />
-        <ExerciseSelectField
-          label="Equipment"
-          emptyLabel="None"
-          options={EXERCISE_EQUIPMENT}
-          registration={register('equipment')}
-          error={message('equipment')}
-        />
       </div>
       <ExerciseMuscleGroup
         legend="Primary muscles"

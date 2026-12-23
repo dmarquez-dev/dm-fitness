@@ -1,0 +1,89 @@
+{
+  "session": "20261223-2006-exercise-field-reduction",
+  "updatedAt": "2026-12-23T22:24:58Z",
+  "worktree": "C:/Users/dmarq/Development/Repos/dm-fitness/.claude-worktrees/20261223-2006-exercise-field-reduction",
+  "branch": "refactor/exercise-field-reduction",
+  "verification": [
+    {
+      "command": "dotnet build src/DMFitness.sln",
+      "runnable": true,
+      "probe": "Build succeeded. 0 Warning(s) 0 Error(s)"
+    },
+    {
+      "command": "dotnet test tests/DMFitness.Tests.Unit/DMFitness.Tests.Unit.csproj --no-build",
+      "runnable": true,
+      "probe": "Passed!  - Failed:     0, Passed:   345, Skipped:     0, Total:   345, Duration: 426 ms - DMFitness.Tests.Unit.dll (net10.0)"
+    },
+    {
+      "command": "dotnet test tests/DMFitness.Tests.Integration/DMFitness.Tests.Integration.csproj --no-build",
+      "runnable": true,
+      "probe": "Passed!  - Failed:     0, Passed:   253, Skipped:     0, Total:   253, Duration: 32 s - DMFitness.Tests.Integration.dll (net10.0)"
+    },
+    {
+      "command": "npm run build (src/DMFitness.Client)",
+      "runnable": true,
+      "probe": "Re-probed after npm ci (Gate 2 D5): ✓ built in 293ms, exit=0; first probe: 'tsc' is not recognized, exit=1"
+    },
+    {
+      "command": "npm run lint (src/DMFitness.Client)",
+      "runnable": true,
+      "probe": "Re-probed after npm ci (Gate 2 D5): eslint . exit=0; first probe: 'eslint' is not recognized, exit=1"
+    },
+    {
+      "command": "npm test (src/DMFitness.Client)",
+      "runnable": true,
+      "probe": "Re-probed after npm ci (Gate 2 D5): Test Files 15 passed (15), Tests 126 passed (126), exit=0; first probe: 'vitest' is not recognized, exit=1"
+    },
+    {
+      "command": "npm run test:e2e (src/DMFitness.Client)",
+      "runnable": true,
+      "probe": "Re-probed after npm ci (Gate 2 D5), port 5173 free: 50 passed (13.1s), exit=0; first probe: 'playwright' is not recognized, exit=1"
+    }
+  ],
+  "tasks": [
+    { "id": "T1", "status": "done", "revisionRounds": 0, "model": "opus", "startRef": "ea354be3bcb414a7a0ccf79392f01960a6d0715b", "commit": "719cda6e1f4571b21eb84bc59126bf2924fd9fa4" },
+    { "id": "T2", "status": "done", "revisionRounds": 0, "model": "opus", "startRef": "719cda6e1f4571b21eb84bc59126bf2924fd9fa4", "commit": "6aecdd9952be72d4109e984f00814c9a77323ea6" },
+    { "id": "T3", "status": "done", "revisionRounds": 0, "model": "opus", "startRef": "6aecdd9952be72d4109e984f00814c9a77323ea6", "commit": "1020143d3293d324417d554510a91b97eff38e6d" },
+    { "id": "T4", "status": "done", "revisionRounds": 0, "model": "opus", "startRef": "ea354be3bcb414a7a0ccf79392f01960a6d0715b", "commit": "3c34978266fa5f448b4ee417174772e85b2dd69f" },
+    { "id": "T5", "status": "done", "revisionRounds": 0, "model": "opus", "startRef": "3c34978266fa5f448b4ee417174772e85b2dd69f", "commit": "4fc368a808632678accf78ab15bf45a7f7d74488" },
+    { "id": "T6", "status": "done", "revisionRounds": 0, "model": "opus", "startRef": "ea354be3bcb414a7a0ccf79392f01960a6d0715b", "commit": "8e93bda30d5ab7d81987d327d57c0e88383293a0" }
+  ],
+  "escalations": [
+    {
+      "id": "E1",
+      "taskId": "T5",
+      "question": "T5 criterion 12's named demonstrator (copy a raw `level` into `validateExercisesSearch`'s result) cannot redden the assertion the criterion describes (the list request's query string equals the one for `/exercises?muscle=biceps`), because exerciseApi.ts:6 and :10-17 serialise only search, muscle, source, page and pageSize; reproduced, the request comparison at exercises.spec.ts:327 passed and the page-URL comparison at :328 failed. Which standard governs criterion 12?",
+      "reason": "expensive-to-reverse",
+      "resolved": true,
+      "answer": "Fix the injection: amend only criterion 12's demonstrator so the injected `level` reaches the request (the validateExercisesSearch copy plus forwarding the key in exerciseApi.ts listQuery); the assertion stays as signed.",
+      "options": [
+        {
+          "summary": "Amend the demonstrator so the injected `level` reaches the request: the `validateExercisesSearch` copy plus forwarding the key in exerciseApi.ts `listQuery`",
+          "rationale": "The criterion's assertion stays as written and only its unworkable demonstrator changes; the reviewer has already run this injection pair and :327 went red",
+          "evidence": { "kind": "repo", "sources": ["src/DMFitness.Client/src/api/exerciseApi.ts", "src/DMFitness.Client/tests/e2e/exercises.spec.ts"] }
+        },
+        {
+          "summary": "Amend the criterion to also name the page-URL query comparison (:328), which the named `validateExercisesSearch` injection does redden, and accept the current test",
+          "rationale": "Keeps the injection site the criterion chose: `validateExercisesSearch` is C-4's dropped-keys rule, and the router's URL is where that rule is observable (ExercisesPage.tsx:79)",
+          "evidence": { "kind": "repo", "sources": ["src/DMFitness.Client/src/pages/ExercisesPage.tsx", "src/DMFitness.Client/tests/e2e/exercises.spec.ts"] }
+        },
+        {
+          "summary": "Leave the criterion as written and let :327's ability to fail rest on the implementer's in-spec red step (adding a kept `search=curl` key)",
+          "rationale": "No amendment, but that red step demonstrates a kept-key defect rather than the retired-key defect the criterion is about, so it proves less",
+          "evidence": { "kind": "judgment" }
+        }
+      ]
+    }
+  ],
+  "amendments": [
+    {
+      "id": "A1",
+      "escalation": "E1",
+      "artifact": "manifest.json",
+      "before": "T5 criterion 12 demonstrator: inject into T4's `validateExercisesSearch` a copy of a raw `level` string into its result.",
+      "after": "T5 criterion 12 demonstrator: that injection plus, in T4's `listQuery` (exerciseApi.ts:10), setting `level` on the query before `query.toString()` (:18), since `listQuery` serialises only the `LIST_PARAM_ORDER` keys (:6).",
+      "inFlight": []
+    }
+  ],
+  "metrics": { "userInteractions": 4, "escalationsRaised": 1, "reviewRounds": 0 }
+}

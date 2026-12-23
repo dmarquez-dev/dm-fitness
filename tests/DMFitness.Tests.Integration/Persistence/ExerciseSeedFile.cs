@@ -7,6 +7,7 @@ namespace DMFitness.Tests.Integration.Persistence;
 /// <summary>
 ///		Reads the seed file embedded in the Infrastructure assembly, independently of the seeder, so tests compute their expected values from the catalog itself.
 ///		Every key is read by name and a missing key throws, so the reader cannot mistake an absent value for a null one.
+///		Only the keys the application stores are read: the id, the name, both muscle lists and the instructions.
 /// </summary>
 public static class ExerciseSeedFile
 {
@@ -37,12 +38,6 @@ public static class ExerciseSeedFile
 						RequiredString(
 							record,
 							"name"),
-						record.GetProperty("force").GetString(),
-						RequiredString(
-							record,
-							"level"),
-						record.GetProperty("mechanic").GetString(),
-						record.GetProperty("equipment").GetString(),
 						Strings(
 							record,
 							"primaryMuscles"),
@@ -51,10 +46,7 @@ public static class ExerciseSeedFile
 							"secondaryMuscles"),
 						Strings(
 							record,
-							"instructions"),
-						RequiredString(
-							record,
-							"category")))
+							"instructions")))
 		];
 	}
 

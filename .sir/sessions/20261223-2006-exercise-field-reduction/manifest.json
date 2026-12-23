@@ -1,0 +1,174 @@
+{
+  "session": "20261223-2006-exercise-field-reduction",
+  "track": "standard",
+  "baseBranch": "main",
+  "createdAt": "2026-12-23T20:58:16Z",
+  "contracts": [
+    "contracts/C-1-http-api.md",
+    "contracts/C-2-server-types.md",
+    "contracts/C-3-schema.md",
+    "contracts/C-4-client.md"
+  ],
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Remove the five attributes from the domain, application, persistence mapping, seeder and web layers, with their unit tests",
+      "agent": "sir-backend-engineer",
+      "domain": "backend",
+      "owns": [
+        "src/DMFitness.Domain/Entities/Exercise/**",
+        "src/DMFitness.Domain/Policies/**",
+        "src/DMFitness.Application/Features/Exercises/**",
+        "src/DMFitness.Infrastructure/Persistence/Configurations/ExerciseConfiguration.cs",
+        "src/DMFitness.Infrastructure/Persistence/Repositories/ExerciseReadRepository.cs",
+        "src/DMFitness.Infrastructure/Persistence/Seed/ExerciseSeedRecord.cs",
+        "src/DMFitness.Infrastructure/Persistence/Seed/ExerciseSeeder.cs",
+        "src/DMFitness.Web/Features/Exercises/**",
+        "tests/DMFitness.Tests.Unit/Domain/Entities/Exercise/**",
+        "tests/DMFitness.Tests.Unit/Domain/Policies/**",
+        "tests/DMFitness.Tests.Unit/Application/Features/Exercises/**"
+      ],
+      "dependsOn": [],
+      "acceptance": [
+        "From the worktree root, `dotnet build src/DMFitness.Web/DMFitness.Web.csproj` reports `0 Warning(s)` and `0 Error(s)`. Encodes the backend discipline's XML documentation rule (section 9: all public types, members and parameters are documented): `GenerateDocumentationFile` is true in every src csproj, so a `<param>` left for a removed parameter (CS1572) or an undocumented member (CS1591) fails this criterion.",
+        "From the worktree root, `dotnet build tests/DMFitness.Tests.Unit/DMFitness.Tests.Unit.csproj` reports `0 Warning(s)` and `0 Error(s)`. The integration test project is deliberately not built by this task: it compiles against the removed members until T3 rewrites it.",
+        "From the worktree root, `dotnet test tests/DMFitness.Tests.Unit/DMFitness.Tests.Unit.csproj` exits 0 and reports 0 failed.",
+        "The entity, policy, vocabulary, DTO, query, command, validator, mapping, repository, EF configuration, seed record, seeder, request and endpoint code, and their unit tests, hold no code line naming a removed attribute: from the worktree root, `grep -rniE --include=*.cs 'level|categor|force|mechanic|equipment' src/DMFitness.Domain/Entities/Exercise src/DMFitness.Domain/Policies src/DMFitness.Application/Features/Exercises src/DMFitness.Infrastructure/Persistence/Configurations/ExerciseConfiguration.cs src/DMFitness.Infrastructure/Persistence/Repositories/ExerciseReadRepository.cs src/DMFitness.Infrastructure/Persistence/Seed/ExerciseSeedRecord.cs src/DMFitness.Infrastructure/Persistence/Seed/ExerciseSeeder.cs src/DMFitness.Web/Features/Exercises tests/DMFitness.Tests.Unit/Domain/Entities/Exercise tests/DMFitness.Tests.Unit/Domain/Policies tests/DMFitness.Tests.Unit/Application/Features/Exercises | grep -vE ':[0-9]+:[[:space:]]*//'` prints nothing. At base it prints 430 lines, every matched token a removed-attribute token (for example the 7 lines holding `string? Force,`).",
+        "No comment in the same files describes an exercise as having a removed attribute: from the worktree root, `grep -rnwiE --include=*.cs 'levels?|categor(y|ies)|forces?|mechanics?|equipment' src/DMFitness.Domain/Entities/Exercise src/DMFitness.Domain/Policies src/DMFitness.Application/Features/Exercises src/DMFitness.Infrastructure/Persistence/Configurations/ExerciseConfiguration.cs src/DMFitness.Infrastructure/Persistence/Repositories/ExerciseReadRepository.cs src/DMFitness.Infrastructure/Persistence/Seed/ExerciseSeedRecord.cs src/DMFitness.Infrastructure/Persistence/Seed/ExerciseSeeder.cs src/DMFitness.Web/Features/Exercises tests/DMFitness.Tests.Unit/Domain/Entities/Exercise tests/DMFitness.Tests.Unit/Domain/Policies tests/DMFitness.Tests.Unit/Application/Features/Exercises | grep -E ':[0-9]+:[[:space:]]*//'` prints nothing, or every line it prints is quoted in the report with the reason it is not about an exercise attribute. At base it prints 138 lines; the word match leaves out the near-miss `enforces` in the comment at ListExercisesQueryHandler.cs:19, which the substring match of the previous criterion would hit.",
+        "A unit test calls `Exercise.CreateCustom` with an owner subject, a name and three empty lists and asserts the exercise it returns holds the trimmed name and three empty lists. Demonstrated by injecting into ExerciseMethods.cs a check that rejects an empty primary-muscle list on create.",
+        "A unit test validates, with `CreateExerciseCommandValidator`, a `CreateExerciseCommand` holding only an owner subject and a name (every list null) and asserts no failure. At base the minimal valid command also needs a level and a category (CreateExerciseCommandValidatorTests.cs:30, `Validate_WithOnlyNameLevelAndCategory_ReturnsNoFailures`). Demonstrated by injecting into CreateExerciseCommandValidator.cs a rule that `PrimaryMuscles` is not null.",
+        "A unit test validates, with `UpdateExerciseCommandValidator`, an `UpdateExerciseCommand` holding only an id, an owner subject and a name (every list null) and asserts no failure. Demonstrated by injecting into UpdateExerciseCommandValidator.cs a rule that `PrimaryMuscles` is not null.",
+        "A unit test validates a `CreateExerciseCommand` whose name, primary muscles, secondary muscles and instructions each break a rule and asserts exactly four failures, one under each of those four property names; its name states four, not nine (it replaces `Validate_WithAllNineFieldsInvalid_ReturnsAFailureForEachOfTheNine`, CreateExerciseCommandValidatorTests.cs:81; test discipline, Naming: a name must not claim more than the test checks). Demonstrated by deleting the SecondaryMuscles rule in CreateExerciseCommandValidator.cs.",
+        "A unit test casts `ExerciseVocabulary.Muscles` to `ICollection<string>`, calls `Add`, and asserts a `NotSupportedException` and 17 entries afterwards: the read-only guarantee that the base test `Levels_WhenCastToMutableList_CannotBeChanged` (ExerciseVocabularyTests.cs:74) gives only for `Levels`, which this task removes. Demonstrated by changing the `Muscles` initializer in ExerciseVocabulary.cs to `new System.Collections.Generic.List<string> { ... }` holding the same 17 entries."
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "Generate the RemoveExerciseAttributes migration and regenerate the model snapshot",
+      "agent": "sir-database-engineer",
+      "domain": "database",
+      "owns": [
+        "src/DMFitness.Infrastructure/Persistence/Migrations/**"
+      ],
+      "dependsOn": ["T1"],
+      "acceptance": [
+        "`src/DMFitness.Infrastructure/Persistence/Migrations` holds its 7 base files plus exactly two new ones, `<timestamp>_RemoveExerciseAttributes.cs` and `<timestamp>_RemoveExerciseAttributes.Designer.cs`, with a timestamp later than `20261223002728`, generated by `dotnet ef migrations add RemoveExerciseAttributes --project src/DMFitness.Infrastructure --startup-project src/DMFitness.Infrastructure`.",
+        "The six files of the three released migrations are byte-identical to base (database discipline: a released migration is never edited): from the worktree root, `sha256sum src/DMFitness.Infrastructure/Persistence/Migrations/20261203003725_* src/DMFitness.Infrastructure/Persistence/Migrations/20261218233429_* src/DMFitness.Infrastructure/Persistence/Migrations/20261223002728_*` prints 393126156c0c876949e3bb7df7ac8f8fbebd512d55c3166fdec941595f319d66 for 20261203003725_AddExerciseCatalog.cs, e90dab4dfbd1fbd4fb65e27fde37cc73ea14c5f1d90c78b2bbe80cb14e524794 for its Designer, c80f4d85fa3a4ab07a201bd0002eca9713b156becffd56887e12317225e7ce81 for 20261218233429_AddDataProtectionKeys.cs, 2fe8e0ac6ab70a0c3c45751afc6a69147845e301f5e02a9327ebc034834ef13f for its Designer, 9cc1763df39646d94110171103973a204222427ec14e92d85f34531b8945bf72 for 20261223002728_AddCustomExercises.cs and 743cec5fdb345e6e1a2e104fb8c8b2d11cfcdfb82fd5d074a7e6a4ff2a142114 for its Designer.",
+        "From the worktree root, `dotnet ef migrations has-pending-model-changes --project src/DMFitness.Infrastructure --startup-project src/DMFitness.Infrastructure` prints `No changes have been made to the model since the last migration.` and exits 0. At this task's startRef, after T1, it reports pending changes.",
+        "Up drops exactly the five columns: from the worktree root, `dotnet ef migrations script 20261223002728_AddCustomExercises RemoveExerciseAttributes --project src/DMFitness.Infrastructure --startup-project src/DMFitness.Infrastructure | grep -cE '^ALTER TABLE \\[Exercises\\] DROP COLUMN \\[(Force|Level|Mechanic|Equipment|Category)\\];'` prints 5. Calibrated at base on the Down script of AddCustomExercises (`dotnet ef migrations script 20261223002728_AddCustomExercises 20261218233429_AddDataProtectionKeys ...`): the same predicate prints 0 there, and the near-miss `'^ALTER TABLE \\[Exercises\\] DROP COLUMN \\[(OwnerSubject|UpdatedAt)\\];'` prints 2.",
+        "Up changes nothing else (no index, key, constraint or other column; C-3): the same Up script piped to `grep -cE '^(ALTER TABLE|CREATE|DROP|UPDATE) '` prints 5. Calibrated at base: that predicate prints 9 on the AddCustomExercises Down script named in the previous criterion, counting its 3 DROP INDEX, 4 ALTER TABLE and 2 CREATE INDEX lines.",
+        "Down re-adds the five columns as `nvarchar(50)`: from the worktree root, `dotnet ef migrations script RemoveExerciseAttributes 20261223002728_AddCustomExercises --project src/DMFitness.Infrastructure --startup-project src/DMFitness.Infrastructure | grep -cE '^ALTER TABLE \\[Exercises\\] ADD \\[(Force|Level|Mechanic|Equipment|Category)\\] nvarchar\\(50\\)'` prints 5. Calibrated at base on the AddCustomExercises Up script (`dotnet ef migrations script 20261218233429_AddDataProtectionKeys 20261223002728_AddCustomExercises ...`): the predicate prints 0 there and the near-miss `'^ALTER TABLE \\[Exercises\\] ADD \\[(OwnerSubject|UpdatedAt)\\]'` prints 2.",
+        "In that Down script, the ADD lines for `Level` and `Category` are `NOT NULL` and those for `Force`, `Mechanic` and `Equipment` are `NULL`, as C-3's Down table states.",
+        "Down leaves no default constraint on `dbo.Exercises` (database discipline: keys and constraints are named explicitly, never left to a generator): in the Down script, every DEFAULT that fills `Level` or `Category` with `''` is followed by a statement that drops that default. T3's test checks the outcome on SQL Server.",
+        "The migration class carries an XML `<summary>` stating that Up drops the five columns and their values, and that Down re-adds the columns but cannot restore the values (database discipline: every migration is reversible or declares that it is not, with the reason). Up and Down carry `/// <inheritdoc />`, as in 20261223002728_AddCustomExercises.cs.",
+        "From the worktree root, `dotnet build src/DMFitness.Web/DMFitness.Web.csproj` reports `0 Warning(s)` and `0 Error(s)` (backend discipline section 9: an undocumented public migration class is CS1591)."
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "Rewrite the integration tests for the reduced schema, seed and API, and run the full server gate",
+      "agent": "sir-test-engineer",
+      "domain": "test",
+      "owns": [
+        "tests/DMFitness.Tests.Integration/Persistence/**",
+        "tests/DMFitness.Tests.Integration/Exercises/**",
+        "tests/DMFitness.Tests.Integration/Common/OpenApiTests.cs"
+      ],
+      "dependsOn": ["T1", "T2"],
+      "acceptance": [
+        "From the worktree root, `dotnet build src/DMFitness.sln` reports `0 Warning(s)` and `0 Error(s)`. This is the last task that changes server code, so the solution-wide result holds for the session.",
+        "From the worktree root, with SQL Server reachable (`localhost\\Dev`, or the connection string in `DMFITNESS_TEST_SQLSERVER`), `dotnet test src/DMFitness.sln` exits 0 and reports 0 failed in both test projects.",
+        "A test migrates an empty database to the latest migration and asserts that the column names of `dbo.Exercises` are exactly the nine in C-3's `RemoveExerciseAttributes` row. Reviewer-reproduced: remove the `DropColumn` for `Equipment` from Up in T2's `*_RemoveExerciseAttributes.cs`.",
+        "Every test in `Persistence/AddCustomExercisesMigrationTests.cs` migrates explicitly to `AddCustomExercises` rather than to the latest migration, and passes: at base they migrate to latest and assert that the applied list ends with AddCustomExercises, which stops being true once RemoveExerciseAttributes exists.",
+        "A test seeds a database at the latest migration, migrates it down to `AddCustomExercises`, and asserts that `dbo.Exercises` columns (name, type, max length, nullability, collation, as `ExerciseSchema.ReadColumnsAsync` reads them) equal those of a database migrated only to `AddCustomExercises`. Reviewer-reproduced: change `Level` to nullable in Down of T2's migration.",
+        "The same down-migrated database has `Level = ''` and `Category = ''` on every row, and still holds every seeded row. Reviewer-reproduced: fill `Level` with `'unknown'` in Down of T2's migration.",
+        "The same down-migrated database has no row in `sys.default_constraints` whose parent is `dbo.Exercises`. A database migrated only to AddCustomExercises has none either, because no released migration declares a default (`grep -c 'defaultValue'` prints 0 for each of the three released migration .cs files). Reviewer-reproduced: remove the statement in T2's Down that drops the `Level` default.",
+        "After that Down, migrating the same database to the latest migration again succeeds and leaves the nine-column set of C-3. Reviewer-reproduced: omit re-adding `Mechanic` in Down of T2's migration.",
+        "Preserved and newly tested: a test migrates an empty database and asserts 876 rows in `dbo.Exercises`, each equal to its record in `src/DMFitness.Infrastructure/Persistence/Seed/exercises.json` on SourceId, Name, PrimaryMuscles, SecondaryMuscles and Instructions. 876 was counted on that file by `grep -c '\"id\": '` and by a JSON parse. This re-tests, for the seed record without its five members, what the base test `MigrateAsync_OnEmptyDatabase_StoresEverySeedRecordFieldForField` covered. Reviewer-reproduced: swap the primary- and secondary-muscle arguments in T1's `ExerciseSeeder.CreateExercise`.",
+        "`src/DMFitness.Infrastructure/Persistence/Seed/exercises.json` is byte-identical to base: from the worktree root, `sha256sum src/DMFitness.Infrastructure/Persistence/Seed/exercises.json` prints `c72751a2bb2b0718b0c3b446d22b5e07f7cddc343577af7641d071e7c78fe87c`.",
+        "A test sends `POST /api/exercises` with a body holding only a unique `name` and `primaryMuscles: [\"biceps\"]` and asserts 201. At base the same body answers 400, because a level and a category are required. Reviewer-reproduced: add to T1's CreateExerciseCommandValidator.cs a rule that `Instructions` is not null.",
+        "A test sends `PUT /api/exercises/{id}` for the caller's own custom exercise with a body holding only a new `name` and asserts 200. Reviewer-reproduced: add to T1's UpdateExerciseCommandValidator.cs a rule that `PrimaryMuscles` is not null.",
+        "In `Exercises/RetiredExerciseFieldsTests.cs`, a test posts a valid name together with `level`, `category`, `force`, `mechanic` and `equipment` members whose values lie outside the base vocabulary (for example `\"not-a-level\"`), and asserts 201. At base the same body answers 400. Reviewer-reproduced: put `[System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]` on T1's `ExerciseRequest` record.",
+        "A test reads `GET /api/exercises?source=catalog` and asserts that every item's JSON member names are exactly `id`, `name`, `primaryMuscles`, `isCustom`. Reviewer-reproduced: add `public string Level { get; } = string.Empty;` to the body of T1's `ExerciseSummaryDto` record.",
+        "A test reads `GET /api/exercises/{id}` for a catalog exercise and asserts that its JSON member names are exactly `id`, `name`, `primaryMuscles`, `secondaryMuscles`, `instructions`, `isCustom`. Reviewer-reproduced: add `public string Level { get; } = string.Empty;` to the body of T1's `ExerciseDto` record.",
+        "In `Exercises/RetiredExerciseFieldsTests.cs`, a test sends `GET /api/exercises?source=catalog&muscle=biceps&equipment=barbell&level=expert&category=cardio` and asserts 200 with `totalCount` 53, the number of records in `src/DMFitness.Infrastructure/Persistence/Seed/exercises.json` whose primaryMuscles hold `biceps` (counted by a JSON parse and by a raw-text regex). At base the same request gives `totalCount` 0, because no record of that file is biceps, barbell, expert and cardio at once. Reviewer-reproduced: in T1's `ListExercisesAsync`, bind `string? equipment` again and answer 400 when it is present.",
+        "In `Exercises/RetiredExerciseFieldsTests.cs`, a test sends `GET /api/exercises?source=catalog&equipment=dumbbell` and asserts 200 with `totalCount` 876. At base it gives 123, the dumbbell records counted on `exercises.json`. Reviewer-reproduced: the injection of the previous criterion.",
+        "A test reads the OpenAPI document and asserts that the query parameters of `listExercises` are exactly `search`, `muscle`, `source`, `page`, `pageSize`; at base there are eight. Reviewer-reproduced: add an unused `string? level` parameter, with its `<param>` documentation, to T1's `ListExercisesAsync`.",
+        "A test reads the OpenAPI document and asserts that no schema reachable from the `createExercise` request body or from the `getExercise` or `listExercises` 200 responses declares a property named `level`, `category`, `force`, `mechanic` or `equipment`. Reviewer-reproduced: the `ExerciseDto` injection named above.",
+        "A test posts a body whose name, primary muscles, secondary muscles and instructions each break a rule, and asserts 400 with `errors` keys exactly `name`, `primaryMuscles`, `secondaryMuscles`, `instructions`. At base the same body also gets `level` and `category` keys. Reviewer-reproduced: delete the SecondaryMuscles rule in T1's CreateExerciseCommandValidator.cs.",
+        "The API tests hold no line naming a removed attribute outside the one file that tests their being ignored: from the worktree root, `grep -rniE 'level|categor|force|mechanic|equipment' tests/DMFitness.Tests.Integration/Exercises --exclude=RetiredExerciseFieldsTests.cs | grep -vE ':[0-9]+:[[:space:]]*//'` prints nothing. At base it prints 69 lines, every matched token a removed-attribute token (for example `detail.Level` and `ListExercises_WithLevel_ReturnsOnlyExercisesAtThatLevel`).",
+        "The latest-schema test types and the seed and vocabulary tests name no removed attribute: from the worktree root, `grep -niE 'level|categor|force|mechanic|equipment' tests/DMFitness.Tests.Integration/Persistence/ExerciseFields.cs tests/DMFitness.Tests.Integration/Persistence/StoredExercise.cs tests/DMFitness.Tests.Integration/Persistence/ExerciseSeedFile.cs tests/DMFitness.Tests.Integration/Persistence/ExerciseMappingTests.cs tests/DMFitness.Tests.Integration/Persistence/ExerciseVocabularySeedTests.cs | grep -vE ':[0-9]+:[[:space:]]*//'` prints nothing. At base it prints 31 lines, for example `stored.Level` and `ExerciseVocabulary.Levels`. `ExerciseTable.cs` is outside this census: its old-schema helpers keep the five columns for the history-migration tests."
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "Remove the five attributes from the client types, API module, list, detail, form and router search, with their Vitest tests",
+      "agent": "sir-frontend-engineer",
+      "domain": "frontend",
+      "owns": [
+        "src/DMFitness.Client/src/types/exercise.ts",
+        "src/DMFitness.Client/src/api/exercise*.ts",
+        "src/DMFitness.Client/src/components/Exercise*.tsx",
+        "src/DMFitness.Client/src/pages/Exercise*.tsx",
+        "src/DMFitness.Client/src/router.tsx"
+      ],
+      "dependsOn": [],
+      "acceptance": [
+        "In `src/DMFitness.Client`, `npm run build` (`tsc -b && vite build`) exits 0. T5 cannot change this result: `tsc -b` covers only `src` (tsconfig.app.json:24) and the two config files (tsconfig.node.json:23), never `tests/e2e`.",
+        "In `src/DMFitness.Client`, `npx eslint src` exits 0 and reports no problem. This is scoped to `src` because T5 rewrites `tests/e2e`, which `npm run lint` also lints.",
+        "In `src/DMFitness.Client`, `npm test` exits 0 and reports 0 failed. Vitest runs only `src/**/*.{test,spec}.{ts,tsx}` (vitest.config.ts), which T5 does not touch.",
+        "The owned client files hold no code line naming a removed attribute: from the worktree root, `grep -niE 'level|categor|force|mechanic|equipment' src/DMFitness.Client/src/types/exercise.ts src/DMFitness.Client/src/api/exercise*.ts src/DMFitness.Client/src/components/Exercise*.tsx src/DMFitness.Client/src/pages/Exercise*.tsx src/DMFitness.Client/src/router.tsx | grep -vE ':[0-9]+:[[:space:]]*//' | grep -vE 'level: [0-9]|level-[0-9]|form-level' | grep -vE '\\.test\\.tsx?:[0-9]+:.*[?&](equipment|level|category)='` prints nothing, and every line the last filter removes belongs to a test asserting that the key is dropped. At base it prints 207 lines (must-match: `export const EXERCISE_LEVELS`). The near-misses it leaves out are 21 heading-role `level: <n>` lines, `level-1`/`level-2` and `form-level`. The last filter removes 3 base lines, at exerciseApi.test.ts:107 and :132 and ExercisesPage.test.tsx:230.",
+        "No comment in the owned client files names a removed attribute: from the worktree root, `grep -nwiE 'levels?|categor(y|ies)|forces?|mechanics?|equipment' src/DMFitness.Client/src/types/exercise.ts src/DMFitness.Client/src/api/exercise*.ts src/DMFitness.Client/src/components/Exercise*.tsx src/DMFitness.Client/src/pages/Exercise*.tsx src/DMFitness.Client/src/router.tsx | grep -E ':[0-9]+:[[:space:]]*(//|\\*|/\\*|\\{/\\*)' | grep -vE 'level-[0-9]|form-level'` prints nothing. At base it prints 3 lines: ExerciseCreatePage.test.tsx:49 and router.tsx:84-85. The near-misses ExerciseDetails.tsx:19 (`level-2`) and ExerciseForm.tsx:107 (`form-level`) are left out.",
+        "An ExercisesPage test renders `/exercises?muscle=biceps&equipment=barbell&level=expert&category=cardio` and asserts that the list request's parameters equal, by exact equality and not containment, those requested for `/exercises?muscle=biceps`. At base `validateExercisesSearch` (ExercisesPage.tsx:67) keeps every FILTERS key (ExercisesPage.tsx:28-33), so the first request also carries the three. Demonstrated by injecting into `validateExercisesSearch` a copy of a raw `level` string into its result.",
+        "An ExercisesPage test asserts that the page's comboboxes, by accessible name, are exactly `Source` then `Muscle`. At base there are five: Source, then Muscle, Equipment, Level and Category from FILTERS (ExercisesPage.tsx:28-33, rendered at :121 and :130). Demonstrated by injecting a further `ExerciseFilterSelect` labelled `Level`.",
+        "A test asserts that a catalog exercise's list item text is exactly its name. At base the item also shows `level · category` (ExerciseList.tsx:27). Demonstrated by injecting into ExerciseList.tsx a line rendering the item's primary muscles.",
+        "An ExerciseDetailPage test, for a fixture with primary muscles, secondary muscles and instructions, asserts that the page has no element with role `term` and that its level-2 headings, by accessible name, are exactly `Primary muscles`, `Secondary muscles`, `Instructions`, without naming any removed attribute (so the census criterion above still holds). At base ExerciseDetails.tsx renders a description list of five terms (the `facts` at :42-48, rendered in the `dl` at :59). Demonstrated by injecting into ExerciseDetails.tsx a `<dt>Level</dt>` term.",
+        "An ExerciseCreatePage test asserts that the form has no element with role `combobox`, that its textboxes, by accessible name, are exactly `Name` then `Instructions`, and that its groups, by accessible name, are exactly `Primary muscles` then `Secondary muscles`, without naming any removed attribute (so the census criterion above still holds). At base ExerciseForm.tsx renders five `ExerciseSelectField`s (:197-:225). Demonstrated by injecting into ExerciseForm.tsx a select labelled `Level`.",
+        "An ExerciseCreatePage test fills only Name, submits, and asserts that the request body equals exactly `{ name, primaryMuscles: [], secondaryMuscles: [], instructions: [] }`. At base no request is sent, because the schema requires a level and a category (ExerciseForm.tsx:52-53). Demonstrated by injecting `force: null` into the body ExerciseForm submits.",
+        "An ExerciseEditPage test loads an exercise with values in all four fields, saves without changing anything, and asserts that the request body equals exactly those four keys with the loaded values. At base the body has the nine `ExerciseInput` keys (types/exercise.ts:74-84). Demonstrated by injecting one extra key into the body the edit page sends.",
+        "`src/components/ExerciseSelectField.tsx` is not left orphaned. At base only ExerciseForm.tsx imports it (:25), and only for the five removed selects. From the worktree root, `grep -rl ExerciseSelectField src/DMFitness.Client/src` prints nothing (the file is deleted), or names a file other than ExerciseSelectField.tsx that imports it."
+      ]
+    },
+    {
+      "id": "T5",
+      "title": "Update the Playwright specs for the reduced exercise screens and run the full client gate",
+      "agent": "sir-test-engineer",
+      "domain": "test",
+      "owns": [
+        "src/DMFitness.Client/tests/e2e/**"
+      ],
+      "dependsOn": ["T4"],
+      "acceptance": [
+        "Immediately before each `npm run test:e2e` run, `netstat -ano | grep LISTENING | grep ':5173 '` prints nothing: the port is free, so Playwright starts the dev server from this worktree and does not reuse a stale one (playwright.config.ts sets `reuseExistingServer: !process.env.CI`). The report quotes the check's empty output for the run whose result it reports.",
+        "In `src/DMFitness.Client`, `npm run test:e2e` exits 0 and reports 0 failed (needs Playwright's Chromium, `npx playwright install chromium`).",
+        "In `src/DMFitness.Client`, `npm run lint` exits 0 and reports no problem. This is the last task that changes client files, so the whole-client lint result holds for the session.",
+        "In `src/DMFitness.Client`, `npm run build` exits 0.",
+        "In `src/DMFitness.Client`, `npm test` exits 0 and reports 0 failed.",
+        "The e2e specs hold no code line naming a removed attribute: from the worktree root, `grep -rniE 'level|categor|force|mechanic|equipment' src/DMFitness.Client/tests/e2e | grep -vE ':[0-9]+:[[:space:]]*//' | grep -vE 'level: [0-9]|level-[0-9]|form-level' | grep -vE ':[0-9]+:.*[?&](equipment|level|category)='` prints nothing, and every line the last filter removes belongs to a test asserting that the key is dropped. At base it prints 69 lines, and the last filter removes 1 base line (exercises.spec.ts:311).",
+        "An exercises spec asserts that the list page's comboboxes, by accessible name, are exactly `Source` then `Muscle`. Reviewer-reproduced: inject into T4's ExercisesPage.tsx a further select labelled `Level`.",
+        "An exercises spec asserts that an exercise's detail page shows the `Primary muscles`, `Secondary muscles` and `Instructions` sections for a fixture that has all three. Reviewer-reproduced: remove the Secondary muscles list from T4's ExerciseDetails.tsx.",
+        "An exercises spec, for a fixture with primary muscles, secondary muscles and instructions, asserts that the detail page has no element with role `term` and that its level-2 headings, by accessible name, are exactly `Primary muscles`, `Secondary muscles`, `Instructions`, without naming any removed attribute (so the e2e census criterion above still holds). Reviewer-reproduced: inject into T4's ExerciseDetails.tsx a `<dt>Level</dt>` term.",
+        "A custom-exercises spec fills only Name in the New exercise form, creates the exercise, and asserts that the POST body the stub received equals exactly `{ name, primaryMuscles: [], secondaryMuscles: [], instructions: [] }`. Reviewer-reproduced: inject `force: null` into the body T4's ExerciseForm.tsx submits.",
+        "The same flow lands on the new exercise's detail page, which shows `Custom`. At base it cannot submit with only a name. Reviewer-reproduced: make Primary muscles required in T4's ExerciseForm.tsx schema.",
+        "An exercises spec opens `/exercises?muscle=biceps&level=expert` and asserts that the query string of the list request the stub received equals exactly the one received for `/exercises?muscle=biceps`. Reviewer-reproduced: inject into T4's `validateExercisesSearch` (ExercisesPage.tsx:50) a copy of a raw `level` string into its result, and into T4's `listQuery` (exerciseApi.ts:10) a line that sets `level` on the query when the params carry it, before `query.toString()` (:18): `listQuery` serialises only the `LIST_PARAM_ORDER` keys (:6), so the first injection alone never reaches the request (amended by E1)."
+      ]
+    },
+    {
+      "id": "T6",
+      "title": "Update the README's migration list and manual checks",
+      "agent": "sir-architect",
+      "domain": "architecture",
+      "owns": [
+        "README.md"
+      ],
+      "dependsOn": [],
+      "acceptance": [
+        "Step 1 of the exercise-catalog manual check names `RemoveExerciseAttributes` after `AddCustomExercises` among the migrations a new database applies. At base it names three (README.md:212-214), and `grep -c 'RemoveExerciseAttributes' README.md` prints 0.",
+        "Step 1 of the custom-exercises manual check names `RemoveExerciseAttributes` as the migration the database must have. At base it names `AddCustomExercises` (README.md:230).",
+        "The manual checks name no removed attribute as a UI label: from the worktree root, `grep -cE '\\*\\*(Equipment|Level|Category|Force|Mechanic)\\*\\*' README.md` prints 0. At base it prints 2 (README.md:222 and :235). Control: `grep -cE '\\*\\*Muscle\\*\\*' README.md` still prints at least 1 (1 at base, README.md:222), because the Muscle filter remains.",
+        "The Database section states that `RemoveExerciseAttributes` drops the Level, Category, Force, Mechanic and Equipment columns with their values, and that reverting it does not restore them.",
+        "`docs/roadmap.md` is byte-identical to base: from the worktree root, `sha256sum docs/roadmap.md` prints `f4df6c0c6e771ea23617286c6028f4238e3218802b0c2165f7b22ba6d4492754`."
+      ]
+    }
+  ]
+}

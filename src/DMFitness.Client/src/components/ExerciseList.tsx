@@ -23,9 +23,6 @@ export function ExerciseList({ exercises }: ExerciseListProps) {
             </Link>
             {exercise.isCustom ? <ExerciseCustomMarker /> : null}
           </div>
-          <p className="text-sm text-slate-600">
-            {exercise.level} · {exercise.category}
-          </p>
         </li>
       ))}
     </ul>

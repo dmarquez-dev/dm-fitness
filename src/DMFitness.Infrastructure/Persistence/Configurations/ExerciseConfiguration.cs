@@ -20,8 +20,6 @@ internal sealed class ExerciseConfiguration
 
 	private const int SourceIdMaxLength = 100;
 
-	private const int AttributeMaxLength = 50;
-
 	/// <summary>
 	///		Configures the table, its primary key, its column shapes and its three indexes.
 	/// </summary>
@@ -55,33 +53,6 @@ internal sealed class ExerciseConfiguration
 				exercise.Name)
 			.HasMaxLength(ExercisePolicy.NameMaxLength)
 			.UseCollation(NameCollation)
-			.IsRequired();
-
-		builder
-			.Property(exercise =>
-				exercise.Force)
-			.HasMaxLength(AttributeMaxLength);
-
-		builder
-			.Property(exercise =>
-				exercise.Level)
-			.HasMaxLength(AttributeMaxLength)
-			.IsRequired();
-
-		builder
-			.Property(exercise =>
-				exercise.Mechanic)
-			.HasMaxLength(AttributeMaxLength);
-
-		builder
-			.Property(exercise =>
-				exercise.Equipment)
-			.HasMaxLength(AttributeMaxLength);
-
-		builder
-			.Property(exercise =>
-				exercise.Category)
-			.HasMaxLength(AttributeMaxLength)
 			.IsRequired();
 
 		builder

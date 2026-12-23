@@ -47,6 +47,37 @@ public class ExerciseSchemaTests
 	}
 
 	[Fact]
+	public async Task ReadColumns_AfterLatestMigration_HasExactlyTheNineColumnsOfRemoveExerciseAttributes()
+	{
+		// Act
+		var columnNames = (await ExerciseSchema.ReadColumnsAsync(
+				Database.ConnectionString,
+				TestContext.Current.CancellationToken))
+			.Select(column =>
+				column.Name)
+			.ToList();
+
+		var applied = await ExerciseMigrations.ReadAppliedAsync(
+			Database,
+			TestContext.Current.CancellationToken);
+
+		// Assert
+		applied.Should().EndWith(ExerciseMigrations.RemoveExerciseAttributes);
+		columnNames.Should().BeEquivalentTo(
+		[
+			"Id",
+			"SourceId",
+			"OwnerSubject",
+			"Name",
+			"PrimaryMuscles",
+			"SecondaryMuscles",
+			"Instructions",
+			"CreatedAt",
+			"UpdatedAt"
+		]);
+	}
+
+	[Fact]
 	public async Task ReadColumns_AfterLatestMigration_GivesTheFourChangedColumnsTheContractShape()
 	{
 		// Arrange

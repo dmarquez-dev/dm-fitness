@@ -4,19 +4,14 @@ using DMFitness.Domain.Policies;
 namespace DMFitness.Tests.Unit.Application.Features.Exercises.Commands;
 
 /// <summary>
-///		The nine fields of a create or update command, with a valid baseline and one named invalid variant per field rule.
+///		The four fields of a create or update command, with a valid baseline and one named invalid variant per field rule.
 ///		Variants are named so that theory cases stay serializable.
 /// </summary>
 internal sealed record ExerciseInput(
 	string? Name,
-	string? Force,
-	string? Level,
-	string? Mechanic,
-	string? Equipment,
 	IReadOnlyList<string?>? PrimaryMuscles,
 	IReadOnlyList<string?>? SecondaryMuscles,
-	IReadOnlyList<string?>? Instructions,
-	string? Category)
+	IReadOnlyList<string?>? Instructions)
 {
 	/// <summary>
 	///		The contract key of every field, in the order of the request body.
@@ -24,48 +19,28 @@ internal sealed record ExerciseInput(
 	public static IReadOnlyList<string> FieldKeys { get; } =
 	[
 		"name",
-		"force",
-		"level",
-		"mechanic",
-		"equipment",
 		"primaryMuscles",
 		"secondaryMuscles",
-		"instructions",
-		"category"
+		"instructions"
 	];
 
 	public static ExerciseInput Valid { get; } = new(
 		"  Banded Hip Thrust  ",
-		"push",
-		"beginner",
-		"compound",
-		"bands",
 		["glutes"],
 		["hamstrings"],
-		["Lie back on a bench.", "Drive your hips up."],
-		"strength");
+		["Lie back on a bench.", "Drive your hips up."]);
 
-	public static ExerciseInput RequiredOnly { get; } = new(
+	public static ExerciseInput NameOnly { get; } = new(
 		"Banded Hip Thrust",
 		null,
-		"beginner",
 		null,
-		null,
-		null,
-		null,
-		null,
-		"strength");
+		null);
 
-	public static ExerciseInput AllNineInvalid { get; } = new(
+	public static ExerciseInput AllFourInvalid { get; } = new(
 		"   ",
-		"pulling",
-		"Beginner",
-		"compoundish",
-		"rope",
 		["wings"],
 		["biceps", "biceps"],
-		[""],
-		"yoga");
+		[""]);
 
 	/// <summary>
 	///		The cases of the invalid variants: the variant's name and the contract key its failure is reported under.
@@ -75,13 +50,6 @@ internal sealed record ExerciseInput(
 		{ "MissingName", "name" },
 		{ "BlankName", "name" },
 		{ "NameTooLongAfterTrimming", "name" },
-		{ "MissingLevel", "level" },
-		{ "LevelOutsideVocabulary", "level" },
-		{ "MissingCategory", "category" },
-		{ "CategoryOutsideVocabulary", "category" },
-		{ "ForceOutsideVocabulary", "force" },
-		{ "MechanicOutsideVocabulary", "mechanic" },
-		{ "EquipmentOutsideVocabulary", "equipment" },
 		{ "PrimaryMuscleOutsideVocabulary", "primaryMuscles" },
 		{ "PrimaryMuscleRepeated", "primaryMuscles" },
 		{ "SecondaryMuscleOutsideVocabulary", "secondaryMuscles" },
@@ -101,13 +69,6 @@ internal sealed record ExerciseInput(
 			"MissingName" => Valid with { Name = null },
 			"BlankName" => Valid with { Name = " \t " },
 			"NameTooLongAfterTrimming" => Valid with { Name = " " + new string('a', ExercisePolicy.NameMaxLength + 1) + " " },
-			"MissingLevel" => Valid with { Level = null },
-			"LevelOutsideVocabulary" => Valid with { Level = "Beginner" },
-			"MissingCategory" => Valid with { Category = null },
-			"CategoryOutsideVocabulary" => Valid with { Category = "Strength" },
-			"ForceOutsideVocabulary" => Valid with { Force = "pulling" },
-			"MechanicOutsideVocabulary" => Valid with { Mechanic = "" },
-			"EquipmentOutsideVocabulary" => Valid with { Equipment = "rope" },
 			"PrimaryMuscleOutsideVocabulary" => Valid with { PrimaryMuscles = ["glutes", "wings"] },
 			"PrimaryMuscleRepeated" => Valid with { PrimaryMuscles = ["glutes", "glutes"] },
 			"SecondaryMuscleOutsideVocabulary" => Valid with { SecondaryMuscles = ["Hamstrings"] },

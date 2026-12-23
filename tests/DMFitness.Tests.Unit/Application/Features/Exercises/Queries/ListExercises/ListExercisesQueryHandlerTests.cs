@@ -47,9 +47,6 @@ public class ListExercisesQueryHandlerTests
 			owner,
 			null,
 			null,
-			null,
-			null,
-			null,
 			source,
 			1,
 			20);
@@ -63,9 +60,6 @@ public class ListExercisesQueryHandlerTests
 		_received.Should().Be(
 			new ExerciseListCriteria(
 				owner,
-				null,
-				null,
-				null,
 				null,
 				null,
 				source,
@@ -87,9 +81,6 @@ public class ListExercisesQueryHandlerTests
 			Owner,
 			search,
 			null,
-			null,
-			null,
-			null,
 			ExerciseSource.All,
 			1,
 			20);
@@ -104,9 +95,6 @@ public class ListExercisesQueryHandlerTests
 			new ExerciseListCriteria(
 				Owner,
 				expected,
-				null,
-				null,
-				null,
 				null,
 				ExerciseSource.All,
 				1,
@@ -127,9 +115,6 @@ public class ListExercisesQueryHandlerTests
 			Owner,
 			null,
 			muscle,
-			null,
-			null,
-			null,
 			ExerciseSource.All,
 			1,
 			20);
@@ -143,129 +128,6 @@ public class ListExercisesQueryHandlerTests
 		_received.Should().Be(
 			new ExerciseListCriteria(
 				Owner,
-				null,
-				expected,
-				null,
-				null,
-				null,
-				ExerciseSource.All,
-				1,
-				20));
-	}
-
-	[Theory]
-	[InlineData("  dumbbell ", "dumbbell")]
-	[InlineData("   ", null)]
-	[InlineData("", null)]
-	[InlineData(null, null)]
-	public async Task HandleAsync_WithEquipment_PassesEquipmentTrimmedOrNull(
-		string? equipment,
-		string? expected)
-	{
-		// Arrange
-		var query = new ListExercisesQuery(
-			Owner,
-			null,
-			null,
-			equipment,
-			null,
-			null,
-			ExerciseSource.All,
-			1,
-			20);
-
-		// Act
-		await _handler.HandleAsync(
-			query,
-			CancellationToken.None);
-
-		// Assert
-		_received.Should().Be(
-			new ExerciseListCriteria(
-				Owner,
-				null,
-				null,
-				expected,
-				null,
-				null,
-				ExerciseSource.All,
-				1,
-				20));
-	}
-
-	[Theory]
-	[InlineData("  beginner ", "beginner")]
-	[InlineData("   ", null)]
-	[InlineData("", null)]
-	[InlineData(null, null)]
-	public async Task HandleAsync_WithLevel_PassesLevelTrimmedOrNull(
-		string? level,
-		string? expected)
-	{
-		// Arrange
-		var query = new ListExercisesQuery(
-			Owner,
-			null,
-			null,
-			null,
-			level,
-			null,
-			ExerciseSource.All,
-			1,
-			20);
-
-		// Act
-		await _handler.HandleAsync(
-			query,
-			CancellationToken.None);
-
-		// Assert
-		_received.Should().Be(
-			new ExerciseListCriteria(
-				Owner,
-				null,
-				null,
-				null,
-				expected,
-				null,
-				ExerciseSource.All,
-				1,
-				20));
-	}
-
-	[Theory]
-	[InlineData("  strength ", "strength")]
-	[InlineData("   ", null)]
-	[InlineData("", null)]
-	[InlineData(null, null)]
-	public async Task HandleAsync_WithCategory_PassesCategoryTrimmedOrNull(
-		string? category,
-		string? expected)
-	{
-		// Arrange
-		var query = new ListExercisesQuery(
-			Owner,
-			null,
-			null,
-			null,
-			null,
-			category,
-			ExerciseSource.All,
-			1,
-			20);
-
-		// Act
-		await _handler.HandleAsync(
-			query,
-			CancellationToken.None);
-
-		// Assert
-		_received.Should().Be(
-			new ExerciseListCriteria(
-				Owner,
-				null,
-				null,
-				null,
 				null,
 				expected,
 				ExerciseSource.All,
@@ -279,9 +141,6 @@ public class ListExercisesQueryHandlerTests
 		// Arrange
 		var query = new ListExercisesQuery(
 			Owner,
-			null,
-			null,
-			null,
 			null,
 			null,
 			ExerciseSource.All,

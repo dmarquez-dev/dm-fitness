@@ -45,14 +45,9 @@ public class CreateExerciseCommandHandlerTests
 		result.IsSuccess.Should().BeTrue();
 		result.Value!.IsCustom.Should().BeTrue();
 		result.Value.Name.Should().Be(TrimmedName);
-		result.Value.Force.Should().Be("push");
-		result.Value.Level.Should().Be("beginner");
-		result.Value.Mechanic.Should().Be("compound");
-		result.Value.Equipment.Should().Be("bands");
 		result.Value.PrimaryMuscles.Should().Equal("glutes");
 		result.Value.SecondaryMuscles.Should().Equal("hamstrings");
 		result.Value.Instructions.Should().Equal("Lie back on a bench.", "Drive your hips up.");
-		result.Value.Category.Should().Be("strength");
 
 		_repository
 			.Received(1)
@@ -123,10 +118,10 @@ public class CreateExerciseCommandHandlerTests
 	}
 
 	[Fact]
-	public async Task HandleAsync_WithAbsentOptionalFields_ReturnsNullValuesAndEmptyLists()
+	public async Task HandleAsync_WithAbsentLists_ReturnsEmptyLists()
 	{
 		// Arrange
-		var command = ToCommand(ExerciseInput.RequiredOnly);
+		var command = ToCommand(ExerciseInput.NameOnly);
 
 		// Act
 		var result = await _handler.HandleAsync(
@@ -135,10 +130,7 @@ public class CreateExerciseCommandHandlerTests
 
 		// Assert
 		result.IsSuccess.Should().BeTrue();
-		result.Value!.Force.Should().BeNull();
-		result.Value.Mechanic.Should().BeNull();
-		result.Value.Equipment.Should().BeNull();
-		result.Value.PrimaryMuscles.Should().BeEmpty();
+		result.Value!.PrimaryMuscles.Should().BeEmpty();
 		result.Value.SecondaryMuscles.Should().BeEmpty();
 		result.Value.Instructions.Should().BeEmpty();
 	}
@@ -147,12 +139,7 @@ public class CreateExerciseCommandHandlerTests
 		new(
 			Owner,
 			input.Name,
-			input.Force,
-			input.Level,
-			input.Mechanic,
-			input.Equipment,
 			input.PrimaryMuscles,
 			input.SecondaryMuscles,
-			input.Instructions,
-			input.Category);
+			input.Instructions);
 }

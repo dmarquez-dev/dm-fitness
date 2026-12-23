@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ExercisePage, ExerciseSummary } from '../types/exercise'
+import { EXERCISE_MUSCLES, type ExercisePage, type ExerciseSummary } from '../types/exercise'
 import { exerciseApi } from '../api/exerciseApi'
 
 import { renderWithProviders } from '../test/renderWithProviders'
@@ -15,9 +15,6 @@ const mockExerciseApi = vi.mocked(exerciseApi)
 const curl: ExerciseSummary = {
   id: 'Barbell_Curl',
   name: 'Barbell Curl',
-  level: 'beginner',
-  category: 'strength',
-  equipment: 'barbell',
   primaryMuscles: ['biceps'],
   isCustom: false,
 }
@@ -25,9 +22,6 @@ const curl: ExerciseSummary = {
 const squat: ExerciseSummary = {
   id: 'Barbell_Full_Squat',
   name: 'Barbell Full Squat',
-  level: 'intermediate',
-  category: 'strength',
-  equipment: 'barbell',
   primaryMuscles: ['quadriceps'],
   isCustom: false,
 }
@@ -35,9 +29,6 @@ const squat: ExerciseSummary = {
 const myPress: ExerciseSummary = {
   id: '6f1c2a9e-1d2b-4c3a-9e8f-0a1b2c3d4e5f',
   name: 'My Band Press',
-  level: 'beginner',
-  category: 'strength',
-  equipment: 'bands',
   primaryMuscles: ['chest'],
   isCustom: true,
 }
@@ -71,16 +62,26 @@ describe('ExercisesPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load exercises')
   })
 
-  it('shows the empty state and keeps the search box and the four selects when nothing matches', async () => {
+  it('shows the empty state and keeps the search box and the Source and Muscle selects when nothing matches', async () => {
     mockExerciseApi.list.mockResolvedValue(pageOf([], 0))
 
     renderCatalog()
 
     expect(await screen.findByText(/No exercises match/)).toBeInTheDocument()
     expect(screen.getByRole('searchbox', { name: 'Search exercises' })).toBeInTheDocument()
-    for (const name of ['Muscle', 'Equipment', 'Level', 'Category']) {
+    for (const name of ['Source', 'Muscle']) {
       expect(screen.getByRole('combobox', { name })).toBeInTheDocument()
     }
+  })
+
+  it('offers exactly two selects, Source then Muscle', async () => {
+    renderCatalog()
+
+    await screen.findByRole('link', { name: 'Barbell Curl' })
+    const selects = screen.getAllByRole('combobox')
+    expect(selects).toHaveLength(2)
+    expect(selects[0]).toBe(screen.getByRole('combobox', { name: 'Source' }))
+    expect(selects[1]).toBe(screen.getByRole('combobox', { name: 'Muscle' }))
   })
 
   it('lists one link per exercise to its detail page and states the total', async () => {
@@ -144,37 +145,34 @@ describe('ExercisesPage', () => {
     )
   })
 
-  it('filters by equipment when equipment is selected', async () => {
+  it('drops the muscle filter and requests page 1 when Muscle is set back to Any', async () => {
     const user = userEvent.setup()
 
-    renderCatalog()
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Equipment' }), 'barbell')
+    const { router } = renderCatalog('/exercises?muscle=biceps&page=2')
+    const muscle = await screen.findByRole('combobox', { name: 'Muscle' })
+    expect(muscle).toHaveValue('biceps')
 
-    await waitFor(() =>
-      expect(mockExerciseApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ equipment: 'barbell' })),
-    )
+    await user.selectOptions(muscle, 'Any')
+
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    await waitFor(() => expect(mockExerciseApi.list.mock.lastCall?.[0]).toStrictEqual({ page: 1, pageSize: 20 }))
   })
 
-  it('filters by level when a level is selected', async () => {
-    const user = userEvent.setup()
+  it('sends the same list request for a URL carrying keys the list does not know as for the URL without them', async () => {
+    const plain = renderCatalog('/exercises?muscle=biceps')
+    await screen.findByRole('link', { name: 'Barbell Curl' })
+    const [expected] = mockExerciseApi.list.mock.calls[0]
+    expect(expected).toStrictEqual({ muscle: 'biceps', page: 1, pageSize: 20 })
+    plain.unmount()
+    mockExerciseApi.list.mockClear()
 
-    renderCatalog()
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Level' }), 'expert')
+    renderCatalog('/exercises?muscle=biceps&equipment=barbell&level=expert&category=cardio')
+    await screen.findByRole('link', { name: 'Barbell Curl' })
 
-    await waitFor(() =>
-      expect(mockExerciseApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ level: 'expert' })),
-    )
-  })
-
-  it('filters by category when a category is selected', async () => {
-    const user = userEvent.setup()
-
-    renderCatalog()
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Category' }), 'cardio')
-
-    await waitFor(() =>
-      expect(mockExerciseApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'cardio' })),
-    )
+    expect(mockExerciseApi.list).toHaveBeenCalled()
+    for (const [params] of mockExerciseApi.list.mock.calls) {
+      expect(params).toStrictEqual(expected)
+    }
   })
 
   it('requests page 2 when Next page is activated', async () => {
@@ -211,30 +209,42 @@ describe('ExercisesPage', () => {
     expect(screen.getByRole('button', { name: 'Previous page' })).toBeEnabled()
   })
 
-  it('labels the search box and the four selects, each select starting with Any', async () => {
+  it('labels the search box and the Muscle select, which offers Any then every muscle, starting at Any', async () => {
     renderCatalog()
 
     await screen.findByRole('link', { name: 'Barbell Curl' })
     expect(screen.getByLabelText('Search exercises')).toHaveAttribute('type', 'search')
     expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument()
-    for (const name of ['Muscle', 'Equipment', 'Level', 'Category']) {
-      const select = screen.getByLabelText(name)
-      expect(select).toBe(screen.getByRole('combobox', { name }))
-      const first = within(select).getAllByRole('option')[0]
-      expect(first).toHaveTextContent('Any')
-      expect(first).toHaveValue('')
-    }
+    const muscle = screen.getByLabelText('Muscle')
+    expect(muscle).toBe(screen.getByRole('combobox', { name: 'Muscle' }))
+    const options = within(muscle).getAllByRole('option') as HTMLOptionElement[]
+    expect(options.map((option) => [option.textContent, option.value])).toEqual([
+      ['Any', ''],
+      ...EXERCISE_MUSCLES.map((value) => [value, value]),
+    ])
+    expect(muscle).toHaveValue('')
   })
 
-  it('shows the filters and search held in the URL', async () => {
-    renderCatalog('/exercises?search=curl&level=beginner')
+  it('shows the muscle filter and search held in the URL', async () => {
+    renderCatalog('/exercises?search=curl&muscle=biceps')
 
     await screen.findByRole('link', { name: 'Barbell Curl' })
     expect(screen.getByRole('searchbox', { name: 'Search exercises' })).toHaveValue('curl')
-    expect(screen.getByRole('combobox', { name: 'Level' })).toHaveValue('beginner')
+    expect(screen.getByRole('combobox', { name: 'Muscle' })).toHaveValue('biceps')
     expect(mockExerciseApi.list).toHaveBeenLastCalledWith(
-      expect.objectContaining({ search: 'curl', level: 'beginner', page: 1 }),
+      expect.objectContaining({ search: 'curl', muscle: 'biceps', page: 1 }),
     )
+  })
+
+  it('reads an unknown muscle in the URL as Any and sends no muscle', async () => {
+    renderCatalog('/exercises?muscle=wings')
+
+    await screen.findByRole('link', { name: 'Barbell Curl' })
+    expect(screen.getByRole('combobox', { name: 'Muscle' })).toHaveValue('')
+    expect(mockExerciseApi.list).toHaveBeenCalled()
+    for (const [params] of mockExerciseApi.list.mock.calls) {
+      expect(params).not.toHaveProperty('muscle')
+    }
   })
 
   it('offers All, Catalog and Mine in that order in the Source select, starting at All', async () => {
@@ -302,6 +312,16 @@ describe('ExercisesPage', () => {
     expect(within(customItem).getByText('Custom')).toBeVisible()
     expect(within(catalogItem).queryByText('Custom')).not.toBeInTheDocument()
     expect(catalogItem).not.toHaveTextContent(/custom/i)
+  })
+
+  it('shows nothing but the name in the list item of a catalog exercise', async () => {
+    mockExerciseApi.list.mockResolvedValue(pageOf([curl], 1))
+
+    renderCatalog()
+
+    await screen.findByRole('link', { name: 'Barbell Curl' })
+    const [item] = within(screen.getByRole('list')).getAllByRole('listitem')
+    expect(item.textContent).toBe('Barbell Curl')
   })
 
   it('links New exercise to the create form', async () => {

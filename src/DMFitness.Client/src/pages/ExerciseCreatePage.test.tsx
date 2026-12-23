@@ -2,15 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import {
-  EXERCISE_CATEGORIES,
-  EXERCISE_EQUIPMENT,
-  EXERCISE_FORCES,
-  EXERCISE_LEVELS,
-  EXERCISE_MECHANICS,
-  EXERCISE_MUSCLES,
-  type Exercise,
-} from '../types/exercise'
+import { EXERCISE_MUSCLES, type Exercise } from '../types/exercise'
 import { authApi } from '../api/authApi'
 import { ApiError } from '../api/client'
 import { exerciseApi } from '../api/exerciseApi'
@@ -27,14 +19,9 @@ const mockExerciseApi = vi.mocked(exerciseApi)
 const saved: Exercise = {
   id: '6f1c2a9e-1d2b-4c3a-9e8f-0a1b2c3d4e5f',
   name: 'Band Chest Press',
-  force: 'push',
-  level: 'intermediate',
-  mechanic: 'compound',
-  equipment: 'bands',
   primaryMuscles: ['chest', 'triceps'],
   secondaryMuscles: ['shoulders'],
   instructions: ['Anchor the band behind you.', 'Press forward until your arms are straight.'],
-  category: 'strength',
   isCustom: true,
 }
 
@@ -46,11 +33,9 @@ const nameBox = () => screen.getByRole('textbox', { name: 'Name' })
 const instructionsBox = () => screen.getByRole('textbox', { name: 'Instructions' })
 const submitButton = () => screen.getByRole('button', { name: 'Create exercise' })
 
-// Name, Level and Category: the fields a create needs, with valid values.
-async function fillRequired(user: UserEvent) {
+// Name is the only field a create needs.
+async function fillName(user: UserEvent) {
   await user.type(nameBox(), 'Band Chest Press')
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Level' }), 'intermediate')
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Category' }), 'strength')
 }
 
 async function replaceText(user: UserEvent, box: HTMLElement, text: string) {
@@ -65,22 +50,6 @@ describe('ExerciseCreatePage', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'New exercise' })).toBeInTheDocument()
     expect(screen.getByLabelText('Name')).toBe(nameBox())
-    const expectedSelects: [string, string, readonly string[]][] = [
-      ['Level', 'Choose a level', EXERCISE_LEVELS],
-      ['Category', 'Choose a category', EXERCISE_CATEGORIES],
-      ['Force', 'None', EXERCISE_FORCES],
-      ['Mechanic', 'None', EXERCISE_MECHANICS],
-      ['Equipment', 'None', EXERCISE_EQUIPMENT],
-    ]
-    for (const [name, emptyText, values] of expectedSelects) {
-      const select = screen.getByRole('combobox', { name })
-      expect(screen.getByLabelText(name)).toBe(select)
-      const options = within(select).getAllByRole('option') as HTMLOptionElement[]
-      expect(options.map((option) => [option.textContent, option.value])).toEqual([
-        [emptyText, ''],
-        ...values.map((value) => [value, value]),
-      ])
-    }
     for (const name of ['Primary muscles', 'Secondary muscles']) {
       const group = screen.getByRole('group', { name })
       const boxes = within(group).getAllByRole('checkbox')
@@ -97,7 +66,6 @@ describe('ExerciseCreatePage', () => {
 
     const order = [
       nameBox(),
-      ...['Level', 'Category', 'Force', 'Mechanic', 'Equipment'].map((name) => screen.getByRole('combobox', { name })),
       screen.getByRole('group', { name: 'Primary muscles' }),
       screen.getByRole('group', { name: 'Secondary muscles' }),
       instructionsBox(),
@@ -106,6 +74,21 @@ describe('ExerciseCreatePage', () => {
     for (let index = 1; index < order.length; index += 1) {
       expect(order[index - 1].compareDocumentPosition(order[index]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     }
+  })
+
+  it('offers no select, exactly the Name and Instructions text boxes, and exactly the two muscle groups', async () => {
+    renderForm()
+
+    await screen.findByRole('heading', { level: 1, name: 'New exercise' })
+    expect(screen.queryAllByRole('combobox')).toHaveLength(0)
+    const textboxes = screen.getAllByRole('textbox')
+    expect(textboxes).toHaveLength(2)
+    expect(textboxes[0]).toBe(nameBox())
+    expect(textboxes[1]).toBe(instructionsBox())
+    const groups = screen.getAllByRole('group')
+    expect(groups).toHaveLength(2)
+    expect(groups[0]).toBe(screen.getByRole('group', { name: 'Primary muscles' }))
+    expect(groups[1]).toBe(screen.getByRole('group', { name: 'Secondary muscles' }))
   })
 
   it('opens from the list, sends every control as the input, and shows the saved exercise', async () => {
@@ -121,11 +104,6 @@ describe('ExerciseCreatePage', () => {
     expect(router.state.location.pathname).toBe('/exercises/new')
 
     await user.type(nameBox(), '  Band Chest Press  ')
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Level' }), 'intermediate')
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Category' }), 'strength')
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Force' }), 'push')
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Mechanic' }), 'compound')
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Equipment' }), 'bands')
     const primary = screen.getByRole('group', { name: 'Primary muscles' })
     await user.click(within(primary).getByRole('checkbox', { name: 'chest' }))
     await user.click(within(primary).getByRole('checkbox', { name: 'triceps' }))
@@ -139,42 +117,45 @@ describe('ExerciseCreatePage', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe(`/exercises/${saved.id}`))
     expect(mockExerciseApi.create).toHaveBeenCalledTimes(1)
-    expect(mockExerciseApi.create).toHaveBeenCalledWith({
+    expect(mockExerciseApi.create.mock.calls[0][0]).toStrictEqual({
       name: 'Band Chest Press',
-      force: 'push',
-      level: 'intermediate',
-      mechanic: 'compound',
-      equipment: 'bands',
       primaryMuscles: ['chest', 'triceps'],
       secondaryMuscles: ['shoulders'],
       instructions: ['Anchor the band behind you.', 'Press forward until your arms are straight.'],
-      category: 'strength',
     })
     expect(await screen.findByRole('heading', { level: 1, name: 'Band Chest Press' })).toBeInTheDocument()
   })
 
-  it('sends null for each None, [] for no muscles and for blank instructions', async () => {
+  it('sends exactly the name and three empty lists when only Name is filled', async () => {
     const user = userEvent.setup()
     mockExerciseApi.create.mockResolvedValue(saved)
 
     renderForm()
     await screen.findByRole('heading', { level: 1, name: 'New exercise' })
-    await fillRequired(user)
+    await fillName(user)
+    await user.click(submitButton())
+
+    await waitFor(() => expect(mockExerciseApi.create).toHaveBeenCalledTimes(1))
+    expect(mockExerciseApi.create.mock.calls[0][0]).toStrictEqual({
+      name: 'Band Chest Press',
+      primaryMuscles: [],
+      secondaryMuscles: [],
+      instructions: [],
+    })
+  })
+
+  it('sends [] for instructions made only of blank lines', async () => {
+    const user = userEvent.setup()
+    mockExerciseApi.create.mockResolvedValue(saved)
+
+    renderForm()
+    await screen.findByRole('heading', { level: 1, name: 'New exercise' })
+    await fillName(user)
     await replaceText(user, instructionsBox(), ' \n  \n')
     await user.click(submitButton())
 
     await waitFor(() => expect(mockExerciseApi.create).toHaveBeenCalledTimes(1))
-    expect(mockExerciseApi.create).toHaveBeenCalledWith({
-      name: 'Band Chest Press',
-      force: null,
-      level: 'intermediate',
-      mechanic: null,
-      equipment: null,
-      primaryMuscles: [],
-      secondaryMuscles: [],
-      instructions: [],
-      category: 'strength',
-    })
+    expect(mockExerciseApi.create).toHaveBeenCalledWith(expect.objectContaining({ instructions: [] }))
   })
 
   type Rule = {
@@ -198,18 +179,6 @@ describe('ExerciseCreatePage', () => {
       description: 'Name must be at most 100 characters.',
     },
     {
-      rule: 'Level not chosen',
-      field: () => screen.getByRole('combobox', { name: 'Level' }),
-      breakRule: async (user) => user.selectOptions(screen.getByRole('combobox', { name: 'Level' }), ''),
-      description: 'Choose a level.',
-    },
-    {
-      rule: 'Category not chosen',
-      field: () => screen.getByRole('combobox', { name: 'Category' }),
-      breakRule: async (user) => user.selectOptions(screen.getByRole('combobox', { name: 'Category' }), ''),
-      description: 'Choose a category.',
-    },
-    {
       rule: 'Instructions with more than 30 steps',
       field: instructionsBox,
       breakRule: (user) =>
@@ -227,7 +196,7 @@ describe('ExerciseCreatePage', () => {
 
     renderForm()
     await screen.findByRole('heading', { level: 1, name: 'New exercise' })
-    await fillRequired(user)
+    await fillName(user)
     await breakRule(user)
     await user.click(submitButton())
 
@@ -243,7 +212,6 @@ describe('ExerciseCreatePage', () => {
 
     renderForm()
     await screen.findByRole('heading', { level: 1, name: 'New exercise' })
-    await fillRequired(user)
     await replaceText(user, nameBox(), `  ${'n'.repeat(100)}  `)
     await replaceText(user, instructionsBox(), steps.join('\n'))
     await user.click(submitButton())
@@ -254,7 +222,7 @@ describe('ExerciseCreatePage', () => {
     )
   })
 
-  it('moves focus to Name when an empty form is submitted', async () => {
+  it('moves focus to Name and sends nothing when an empty form is submitted', async () => {
     const user = userEvent.setup()
 
     renderForm()
@@ -262,21 +230,40 @@ describe('ExerciseCreatePage', () => {
 
     await waitFor(() => expect(nameBox()).toHaveFocus())
     expect(nameBox()).toHaveAccessibleDescription('Enter a name.')
-    expect(screen.getByRole('combobox', { name: 'Level' })).toHaveAccessibleDescription('Choose a level.')
-    expect(screen.getByRole('combobox', { name: 'Category' })).toHaveAccessibleDescription('Choose a category.')
+    expect(mockExerciseApi.create).not.toHaveBeenCalled()
   })
 
-  it('moves focus to Level when only the level is missing', async () => {
+  it('moves focus to Instructions when only the instructions break a rule', async () => {
     const user = userEvent.setup()
 
     renderForm()
-    await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'Band Chest Press')
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Category' }), 'strength')
+    await screen.findByRole('heading', { level: 1, name: 'New exercise' })
+    await fillName(user)
+    await replaceText(user, instructionsBox(), Array.from({ length: 31 }, (_, index) => `Step ${index + 1}`).join('\n'))
     await user.click(submitButton())
 
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Level' })).toHaveFocus())
-    expect(screen.getByRole('combobox', { name: 'Level' })).toHaveAccessibleDescription('Choose a level.')
+    await waitFor(() => expect(instructionsBox()).toHaveFocus())
     expect(mockExerciseApi.create).not.toHaveBeenCalled()
+  })
+
+  it('moves focus to the first Secondary muscles box when the API rejects the secondary muscles and the instructions', async () => {
+    const user = userEvent.setup()
+    mockExerciseApi.create.mockRejectedValue(
+      new ApiError(400, {
+        status: 400,
+        errors: { instructions: ['Step 1 is too long.'], secondaryMuscles: ['Choose known muscles.'] },
+      }),
+    )
+
+    renderForm()
+    await screen.findByRole('heading', { level: 1, name: 'New exercise' })
+    await fillName(user)
+    await user.click(submitButton())
+
+    const secondary = screen.getByRole('group', { name: 'Secondary muscles' })
+    await waitFor(() => expect(within(secondary).getByRole('checkbox', { name: EXERCISE_MUSCLES[0] })).toHaveFocus())
+    expect(secondary).toHaveAccessibleDescription('Choose known muscles.')
+    expect(instructionsBox()).toHaveAccessibleDescription('One step per line. Step 1 is too long.')
   })
 
   it('shows the API field errors of a 400 on their fields and keeps every typed value', async () => {
@@ -294,7 +281,7 @@ describe('ExerciseCreatePage', () => {
 
     renderForm()
     await screen.findByRole('heading', { level: 1, name: 'New exercise' })
-    await fillRequired(user)
+    await fillName(user)
     await user.click(within(screen.getByRole('group', { name: 'Primary muscles' })).getByRole('checkbox', { name: 'chest' }))
     await replaceText(user, instructionsBox(), 'Anchor the band.\nPress.')
     await user.click(submitButton())
@@ -309,8 +296,6 @@ describe('ExerciseCreatePage', () => {
     expect(nameBox()).toHaveFocus()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(nameBox()).toHaveValue('Band Chest Press')
-    expect(screen.getByRole('combobox', { name: 'Level' })).toHaveValue('intermediate')
-    expect(screen.getByRole('combobox', { name: 'Category' })).toHaveValue('strength')
     expect(within(screen.getByRole('group', { name: 'Primary muscles' })).getByRole('checkbox', { name: 'chest' })).toBeChecked()
     expect(instructionsBox()).toHaveValue('Anchor the band.\nPress.')
   })
@@ -323,7 +308,7 @@ describe('ExerciseCreatePage', () => {
 
     renderForm()
     await screen.findByRole('heading', { level: 1, name: 'New exercise' })
-    await fillRequired(user)
+    await fillName(user)
     await user.click(submitButton())
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/^The owner could not be read\.$/)
@@ -335,8 +320,8 @@ describe('ExerciseCreatePage', () => {
 
     renderForm()
     await screen.findByRole('heading', { level: 1, name: 'New exercise' })
-    await fillRequired(user)
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Force' }), 'push')
+    await fillName(user)
+    await user.click(within(screen.getByRole('group', { name: 'Secondary muscles' })).getByRole('checkbox', { name: 'shoulders' }))
     await replaceText(user, instructionsBox(), 'Anchor the band.')
     await user.click(submitButton())
 
@@ -344,9 +329,9 @@ describe('ExerciseCreatePage', () => {
     expect(nameBox()).toHaveAccessibleDescription('You already have a custom exercise with this name.')
     expect(nameBox()).toHaveFocus()
     expect(nameBox()).toHaveValue('Band Chest Press')
-    expect(screen.getByRole('combobox', { name: 'Level' })).toHaveValue('intermediate')
-    expect(screen.getByRole('combobox', { name: 'Category' })).toHaveValue('strength')
-    expect(screen.getByRole('combobox', { name: 'Force' })).toHaveValue('push')
+    expect(
+      within(screen.getByRole('group', { name: 'Secondary muscles' })).getByRole('checkbox', { name: 'shoulders' }),
+    ).toBeChecked()
     expect(instructionsBox()).toHaveValue('Anchor the band.')
   })
 
@@ -356,7 +341,7 @@ describe('ExerciseCreatePage', () => {
 
     renderForm()
     await screen.findByRole('heading', { level: 1, name: 'New exercise' })
-    await fillRequired(user)
+    await fillName(user)
     await user.click(submitButton())
 
     const alert = await screen.findByRole('alert')
@@ -371,7 +356,7 @@ describe('ExerciseCreatePage', () => {
 
     renderForm()
     await screen.findByRole('heading', { level: 1, name: 'New exercise' })
-    await fillRequired(user)
+    await fillName(user)
     await user.click(submitButton())
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/^Could not save the exercise\. Try again later\.$/)

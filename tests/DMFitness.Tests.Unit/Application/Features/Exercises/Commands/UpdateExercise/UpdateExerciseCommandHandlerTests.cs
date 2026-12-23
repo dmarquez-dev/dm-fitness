@@ -174,14 +174,9 @@ public class UpdateExerciseCommandHandlerTests
 		result.IsSuccess.Should().BeTrue();
 		result.Value!.IsCustom.Should().BeTrue();
 		result.Value.Name.Should().Be(TrimmedName);
-		result.Value.Force.Should().Be("push");
-		result.Value.Level.Should().Be("beginner");
-		result.Value.Mechanic.Should().Be("compound");
-		result.Value.Equipment.Should().Be("bands");
 		result.Value.PrimaryMuscles.Should().Equal("glutes");
 		result.Value.SecondaryMuscles.Should().Equal("hamstrings");
 		result.Value.Instructions.Should().Equal("Lie back on a bench.", "Drive your hips up.");
-		result.Value.Category.Should().Be("strength");
 		exercise.UpdatedAt.Should().NotBeNull();
 
 		await _repository
@@ -190,22 +185,17 @@ public class UpdateExerciseCommandHandlerTests
 	}
 
 	[Fact]
-	public async Task HandleAsync_WithAbsentOptionalFields_ClearsThemOnTheExercise()
+	public async Task HandleAsync_WithAbsentLists_ClearsThemOnTheExercise()
 	{
 		// Arrange
 		var exercise = Exercise.CreateCustom(
 			Owner,
 			"Old Name",
-			"pull",
-			"expert",
-			"isolation",
-			"cable",
 			["lats"],
 			["biceps"],
-			["Pull."],
-			"strength");
+			["Pull."]);
 
-		var command = ToCommand(ExerciseInput.RequiredOnly);
+		var command = ToCommand(ExerciseInput.NameOnly);
 
 		_repository
 			.GetOwnedAsync(
@@ -221,9 +211,6 @@ public class UpdateExerciseCommandHandlerTests
 
 		// Assert
 		result.IsSuccess.Should().BeTrue();
-		exercise.Force.Should().BeNull();
-		exercise.Mechanic.Should().BeNull();
-		exercise.Equipment.Should().BeNull();
 		exercise.PrimaryMuscles.Should().BeEmpty();
 		exercise.SecondaryMuscles.Should().BeEmpty();
 		exercise.Instructions.Should().BeEmpty();
@@ -233,26 +220,16 @@ public class UpdateExerciseCommandHandlerTests
 		Exercise.CreateCustom(
 			Owner,
 			"Old Name",
-			null,
-			"expert",
-			null,
-			null,
 			[],
 			[],
-			[],
-			"stretching");
+			[]);
 
 	private static UpdateExerciseCommand ToCommand(ExerciseInput input) =>
 		new(
 			Id,
 			Owner,
 			input.Name,
-			input.Force,
-			input.Level,
-			input.Mechanic,
-			input.Equipment,
 			input.PrimaryMuscles,
 			input.SecondaryMuscles,
-			input.Instructions,
-			input.Category);
+			input.Instructions);
 }

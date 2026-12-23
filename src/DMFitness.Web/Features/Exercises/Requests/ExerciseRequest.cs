@@ -7,18 +7,6 @@ namespace DMFitness.Web.Features.Exercises.Requests;
 /// <param name="Name">
 ///		The display name; required, 1 to 100 characters after trimming.
 /// </param>
-/// <param name="Force">
-///		The force the exercise applies, or null.
-/// </param>
-/// <param name="Level">
-///		The difficulty level; required.
-/// </param>
-/// <param name="Mechanic">
-///		The mechanic of the exercise, or null.
-/// </param>
-/// <param name="Equipment">
-///		The equipment the exercise needs, or null.
-/// </param>
 /// <param name="PrimaryMuscles">
 ///		The muscles the exercise mainly works; null means none.
 /// </param>
@@ -28,16 +16,8 @@ namespace DMFitness.Web.Features.Exercises.Requests;
 /// <param name="Instructions">
 ///		The steps for performing the exercise, in order; null means none.
 /// </param>
-/// <param name="Category">
-///		The category; required.
-/// </param>
 public sealed record ExerciseRequest(
 	string? Name,
-	string? Force,
-	string? Level,
-	string? Mechanic,
-	string? Equipment,
 	IReadOnlyList<string?>? PrimaryMuscles,
 	IReadOnlyList<string?>? SecondaryMuscles,
-	IReadOnlyList<string?>? Instructions,
-	string? Category);
+	IReadOnlyList<string?>? Instructions);
