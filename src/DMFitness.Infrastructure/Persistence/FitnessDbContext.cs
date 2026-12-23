@@ -1,4 +1,5 @@
 using DMFitness.Domain.Entities.Exercise;
+using DMFitness.Domain.Entities.UserSettings;
 using DMFitness.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,7 @@ namespace DMFitness.Infrastructure.Persistence;
 /// <summary>
 ///		The EF Core database context for the DM Fitness SQL Server database.
 ///		It maps the exercise catalog and seeds it from the embedded free-exercise-db file after every migrate, create or "dotnet ef database update".
-///		It also stores the API's Data Protection keys.
+///		It also stores each user's settings and the API's Data Protection keys.
 /// </summary>
 /// <param name="options">
 ///		The options that configure the SQL Server provider and connection string.
@@ -22,6 +23,12 @@ internal sealed class FitnessDbContext(
 	/// </summary>
 	public DbSet<Exercise> Exercises =>
 		Set<Exercise>();
+
+	/// <summary>
+	///		Gets the settings each user has saved, at most one per user.
+	/// </summary>
+	public DbSet<UserSettings> UserSettings =>
+		Set<UserSettings>();
 
 	/// <summary>
 	///		Gets the Data Protection keys, which encrypt the session cookie and the sign-in state.
