@@ -1,15 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { Exercise, ExerciseListParams, ExercisePage } from '../types/exercise'
+import type { Exercise, ExerciseInput, ExerciseListParams, ExercisePage } from '../types/exercise'
 
 import { ApiError } from './client'
 import { exerciseApi } from './exerciseApi'
-import { exerciseListQueryOptions, exerciseQueryOptions } from './exerciseQueries'
 
 const BASE = 'http://localhost:5080'
 
 const jsonResponse = (status: number, body: unknown, contentType = 'application/json') =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': contentType } })
+
+const problemResponse = (status: number, body: unknown) => jsonResponse(status, body, 'application/problem+json')
 
 function stubFetch(response: () => Response) {
   const fetchMock = vi.fn().mockImplementation(async () => response())
@@ -22,6 +23,12 @@ function requestedPath(fetchMock: ReturnType<typeof vi.fn>): string {
   const [url] = fetchMock.mock.calls[0] as [string, RequestInit]
   expect(url.startsWith(BASE)).toBe(true)
   return url.slice(BASE.length)
+}
+
+function onlyRequest(fetchMock: ReturnType<typeof vi.fn>) {
+  const path = requestedPath(fetchMock)
+  const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+  return { path, init, headers: new Headers(init.headers) }
 }
 
 const emptyPage: ExercisePage = { items: [], page: 1, pageSize: 20, totalCount: 0 }
@@ -37,7 +44,34 @@ const exercise: Exercise = {
   secondaryMuscles: ['forearms'],
   instructions: ['Stand up.', 'Curl the bar.'],
   category: 'strength',
+  isCustom: false,
 }
+
+const customId = '3f2504e0-4f89-41d3-9a0c-0305e82c3301'
+
+const input: ExerciseInput = {
+  name: 'Garage Row',
+  force: 'pull',
+  level: 'intermediate',
+  mechanic: null,
+  equipment: 'dumbbell',
+  primaryMuscles: ['middle back'],
+  secondaryMuscles: [],
+  instructions: ['Brace.', 'Row.'],
+  category: 'strength',
+}
+
+const saved: Exercise = { id: customId, ...input, isCustom: true }
+
+const validationErrors = { name: ['Name is required.'], instructions: ['A step is blank.'] }
+
+const validationProblem = {
+  title: 'One or more validation errors occurred.',
+  status: 400,
+  errors: validationErrors,
+}
+
+const conflictProblem = { title: 'Conflict', status: 409, detail: 'You already have a custom exercise with this name.' }
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -53,12 +87,13 @@ describe('exerciseApi.list', () => {
     expect(result).toEqual(emptyPage)
   })
 
-  it('requests all seven params in the order search, muscle, equipment, level, category, page, pageSize', async () => {
+  it('requests all eight params in the order search, muscle, equipment, level, category, source, page, pageSize', async () => {
     const fetchMock = stubFetch(() => jsonResponse(200, emptyPage))
     // Keys deliberately given in reverse order: the request order must not follow the object's.
     const params: ExerciseListParams = {
       pageSize: 20,
       page: 2,
+      source: 'mine',
       category: 'strength',
       level: 'beginner',
       equipment: 'barbell',
@@ -69,8 +104,16 @@ describe('exerciseApi.list', () => {
     await exerciseApi.list(params)
 
     expect(requestedPath(fetchMock)).toBe(
-      '/api/exercises?search=curl&muscle=biceps&equipment=barbell&level=beginner&category=strength&page=2&pageSize=20',
+      '/api/exercises?search=curl&muscle=biceps&equipment=barbell&level=beginner&category=strength&source=mine&page=2&pageSize=20',
     )
+  })
+
+  it('omits source when it is undefined', async () => {
+    const fetchMock = stubFetch(() => jsonResponse(200, emptyPage))
+
+    await exerciseApi.list({ search: 'curl', source: undefined, page: 1 })
+
+    expect(requestedPath(fetchMock)).toBe('/api/exercises?search=curl&page=1')
   })
 
   it('omits undefined params and string params that are empty or whitespace', async () => {
@@ -151,31 +194,122 @@ describe('exerciseApi.get', () => {
   })
 })
 
-describe('exercise query options', () => {
-  it('keys the list query as exercises, list, params and fetches through exerciseApi.list', async () => {
-    const params: ExerciseListParams = { search: 'curl', page: 1 }
-    const fetchMock = stubFetch(() => jsonResponse(200, emptyPage))
+describe('exerciseApi.create', () => {
+  it('sends a POST to /api/exercises with the input as the JSON body and resolves the 201 body', async () => {
+    const fetchMock = stubFetch(() => jsonResponse(201, saved))
 
-    const options = exerciseListQueryOptions(params)
+    const result = await exerciseApi.create(input)
 
-    expect(options.queryKey).toEqual(['exercises', 'list', params])
-    expect(options.queryFn).toBeTypeOf('function')
-    await expect(Promise.resolve(callQueryFn(options.queryFn))).resolves.toEqual(emptyPage)
-    expect(requestedPath(fetchMock)).toBe('/api/exercises?search=curl&page=1')
+    const { path, init, headers } = onlyRequest(fetchMock)
+    expect(path).toBe('/api/exercises')
+    expect(init.method).toBe('POST')
+    expect(headers.get('X-Requested-With')).toBe('XMLHttpRequest')
+    expect(headers.get('Content-Type')).toBe('application/json')
+    expect(JSON.parse(init.body as string)).toEqual(input)
+    expect(result).toEqual(saved)
   })
 
-  it('keys the detail query as exercises, id and fetches through exerciseApi.get', async () => {
-    const fetchMock = stubFetch(() => jsonResponse(200, exercise))
+  it('rejects a 400 with an ApiError of status 400 whose problem errors are the response errors', async () => {
+    stubFetch(() => problemResponse(400, validationProblem))
 
-    const options = exerciseQueryOptions('x')
+    const error = await exerciseApi.create(input).catch((err: unknown) => err)
 
-    expect(options.queryKey).toEqual(['exercises', 'x'])
-    await expect(Promise.resolve(callQueryFn(options.queryFn))).resolves.toEqual(exercise)
-    expect(requestedPath(fetchMock)).toBe('/api/exercises/x')
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(400)
+    expect((error as ApiError).problem?.errors).toEqual(validationErrors)
+  })
+
+  it('rejects a 409 with an ApiError of status 409 carrying the conflict problem', async () => {
+    stubFetch(() => problemResponse(409, conflictProblem))
+
+    const error = await exerciseApi.create(input).catch((err: unknown) => err)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(409)
+    expect((error as ApiError).problem?.detail).toBe(conflictProblem.detail)
   })
 })
 
-// The factories' queryFn ignore their context, so the test calls them without one.
-function callQueryFn(queryFn: unknown): unknown {
-  return (queryFn as () => unknown)()
-}
+describe('exerciseApi.update', () => {
+  it('sends a PUT to /api/exercises/{id} with the input as the JSON body and resolves the 200 body', async () => {
+    const fetchMock = stubFetch(() => jsonResponse(200, saved))
+
+    const result = await exerciseApi.update(customId, input)
+
+    const { path, init, headers } = onlyRequest(fetchMock)
+    expect(path).toBe(`/api/exercises/${customId}`)
+    expect(init.method).toBe('PUT')
+    expect(headers.get('X-Requested-With')).toBe('XMLHttpRequest')
+    expect(headers.get('Content-Type')).toBe('application/json')
+    expect(JSON.parse(init.body as string)).toEqual(input)
+    expect(result).toEqual(saved)
+  })
+
+  it('encodes the id so update("a/b") requests /api/exercises/a%2Fb', async () => {
+    const fetchMock = stubFetch(() => jsonResponse(200, saved))
+
+    await exerciseApi.update('a/b', input)
+
+    expect(requestedPath(fetchMock)).toBe('/api/exercises/a%2Fb')
+  })
+
+  it('rejects a 404 with an ApiError of status 404 rather than resolving null', async () => {
+    stubFetch(() => problemResponse(404, { title: 'Not Found', status: 404, detail: 'Exercise not found.' }))
+
+    const error = await exerciseApi.update(customId, input).catch((err: unknown) => err)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(404)
+  })
+
+  it('rejects a 400 with an ApiError of status 400 whose problem errors are the response errors', async () => {
+    stubFetch(() => problemResponse(400, validationProblem))
+
+    const error = await exerciseApi.update(customId, input).catch((err: unknown) => err)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(400)
+    expect((error as ApiError).problem?.errors).toEqual(validationErrors)
+  })
+
+  it('rejects a 409 with an ApiError of status 409 carrying the conflict problem', async () => {
+    stubFetch(() => problemResponse(409, conflictProblem))
+
+    const error = await exerciseApi.update(customId, input).catch((err: unknown) => err)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(409)
+    expect((error as ApiError).problem?.detail).toBe(conflictProblem.detail)
+  })
+})
+
+describe('exerciseApi.remove', () => {
+  it('sends a DELETE to /api/exercises/{id} with X-Requested-With XMLHttpRequest and resolves undefined on 204', async () => {
+    const fetchMock = stubFetch(() => new Response(null, { status: 204 }))
+
+    const result = await exerciseApi.remove(customId)
+
+    const { path, init, headers } = onlyRequest(fetchMock)
+    expect(path).toBe(`/api/exercises/${customId}`)
+    expect(init.method).toBe('DELETE')
+    expect(headers.get('X-Requested-With')).toBe('XMLHttpRequest')
+    expect(result).toBeUndefined()
+  })
+
+  it('encodes the id so remove("a/b") requests /api/exercises/a%2Fb', async () => {
+    const fetchMock = stubFetch(() => new Response(null, { status: 204 }))
+
+    await exerciseApi.remove('a/b')
+
+    expect(requestedPath(fetchMock)).toBe('/api/exercises/a%2Fb')
+  })
+
+  it('rejects a 404 with an ApiError of status 404', async () => {
+    stubFetch(() => problemResponse(404, { title: 'Not Found', status: 404, detail: 'Exercise not found.' }))
+
+    const error = await exerciseApi.remove(customId).catch((err: unknown) => err)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(404)
+  })
+})
