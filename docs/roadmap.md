@@ -29,7 +29,7 @@ they are built, unless its status says otherwise.
 **Outcome:** every request has a signed-in owner, so every workout and program belongs to a user
 from its first row, and every pull request is checked before it merges.
 
-**Status:** Done, in sessions `20261124-0131-ci-pull-requests` and `20261202-0008-dm-auth-sso`. Its feature 3 stays open in `.sir/backlog.md`, as the row that begins "In the first session that adds an endpoint raising a `DomainException`, add an integration test".
+**Status:** Done, in sessions `20261124-0131-ci-pull-requests` and `20261202-0008-dm-auth-sso`, and its feature 3 in session `20261222-2319-custom-exercises`.
 
 1. CI on pull requests through GitHub Actions: build and test the API and lint, build and test the
    client on every pull request, so every later session is protected. It comes first because it
@@ -49,7 +49,7 @@ from its first row, and every pull request is checked before it merges.
 **Outcome:** on a phone, a signed-in user logs strength, bodyweight and cardio workouts, sees their
 history, and plans programs that a workout starts from, in a live deployment.
 
-**Status:** In progress. Features 1 and 10 are done.
+**Status:** In progress. Features 1, 2 and 10 are done.
 
 Deployment, feature 10, was moved ahead of the remaining MVP features, so that each of them reaches
 production as it merges. It keeps its number in the list. DM Fitness has been live since 2026-12-21,
