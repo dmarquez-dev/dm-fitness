@@ -6,7 +6,9 @@ import { queryClient } from './api/queryClient'
 import { RequireAuth } from './auth/RequireAuth'
 import { AppHeader } from './components/AppHeader'
 import { AccountPage } from './pages/AccountPage'
+import { ExerciseCreatePage } from './pages/ExerciseCreatePage'
 import { ExerciseDetailPage } from './pages/ExerciseDetailPage'
+import { ExerciseEditPage } from './pages/ExerciseEditPage'
 import { ExercisesPage, validateExercisesSearch } from './pages/ExercisesPage'
 import { HealthPage } from './pages/HealthPage'
 
@@ -35,11 +37,28 @@ function GuardedExercisesPage() {
   )
 }
 
+function GuardedExerciseCreatePage() {
+  return (
+    <RequireAuth>
+      <ExerciseCreatePage />
+    </RequireAuth>
+  )
+}
+
 function GuardedExerciseDetailPage() {
   const { exerciseId } = exerciseDetailRoute.useParams()
   return (
     <RequireAuth>
       <ExerciseDetailPage exerciseId={exerciseId} />
+    </RequireAuth>
+  )
+}
+
+function GuardedExerciseEditPage() {
+  const { exerciseId } = exerciseEditRoute.useParams()
+  return (
+    <RequireAuth>
+      <ExerciseEditPage exerciseId={exerciseId} />
     </RequireAuth>
   )
 }
@@ -62,13 +81,20 @@ const accountRoute = createRoute({
   component: GuardedAccountPage,
 })
 
-// The catalog's search, filters and page live in the URL (search, muscle, equipment, level, category,
-// page), so a filtered list can be linked to and is restored on Back.
+// The list's search, filters, source and page live in the URL (search, muscle, equipment, level,
+// category, source, page), so a filtered list can be linked to and is restored on Back.
 const exercisesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/exercises',
   validateSearch: validateExercisesSearch,
   component: GuardedExercisesPage,
+})
+
+// A static segment outranks $exerciseId, so /exercises/new is the create form, never an id.
+const exerciseCreateRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/exercises/new',
+  component: GuardedExerciseCreatePage,
 })
 
 const exerciseDetailRoute = createRoute({
@@ -77,7 +103,21 @@ const exerciseDetailRoute = createRoute({
   component: GuardedExerciseDetailPage,
 })
 
-const routeTree = rootRoute.addChildren([healthRoute, accountRoute, exercisesRoute, exerciseDetailRoute])
+const exerciseEditRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/exercises/$exerciseId/edit',
+  component: GuardedExerciseEditPage,
+})
+
+// Exported so component tests can render the app's own routes in a memory history.
+export const routeTree = rootRoute.addChildren([
+  healthRoute,
+  accountRoute,
+  exercisesRoute,
+  exerciseCreateRoute,
+  exerciseDetailRoute,
+  exerciseEditRoute,
+])
 
 export const router = createRouter({
   routeTree,

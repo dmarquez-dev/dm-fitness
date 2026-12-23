@@ -1,4 +1,4 @@
-import { useNavigate, useSearch } from '@tanstack/react-router'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
@@ -7,7 +7,9 @@ import {
   EXERCISE_EQUIPMENT,
   EXERCISE_LEVELS,
   EXERCISE_MUSCLES,
+  EXERCISE_SOURCES,
   type ExerciseListParams,
+  type ExerciseSource,
 } from '../types/exercise'
 import { exerciseListQueryOptions } from '../api/exerciseQueries'
 import { ExerciseFilterSelect } from '../components/ExerciseFilterSelect'
@@ -30,6 +32,18 @@ const FILTERS: readonly { key: FilterKey; label: string; options: readonly strin
   { key: 'category', label: 'Category', options: EXERCISE_CATEGORIES },
 ]
 
+// The Source select's option text; All (no source) is its empty option.
+const SOURCE_LABELS: Record<ExerciseSource, string> = { catalog: 'Catalog', mine: 'Mine' }
+
+function sourceLabel(option: string): string {
+  const source = sourceValue(option)
+  return source === undefined ? option : SOURCE_LABELS[source]
+}
+
+function sourceValue(value: unknown): ExerciseSource | undefined {
+  return EXERCISE_SOURCES.find((source) => source === value)
+}
+
 function searchText(value: unknown): string | undefined {
   // The router's default parser turns ?search=123 into a number, so numbers are read back as text.
   const text = typeof value === 'number' ? String(value) : value
@@ -47,8 +61,9 @@ function pageNumber(value: unknown): number | undefined {
   return typeof page === 'number' && Number.isInteger(page) && page > 1 ? page : undefined
 }
 
-// Keeps only well-formed params: trimmed non-empty text, filter values from their vocabulary, and a
-// whole page above 1. Anything else is dropped, which reads as no filter.
+// Keeps only well-formed params: trimmed non-empty text, filter and source values from their
+// vocabulary, and a whole page above 1. Anything else is dropped, which reads as no filter (for
+// source, All).
 export function validateExercisesSearch(raw: Record<string, unknown>): ExercisesSearch {
   const search: ExercisesSearch = {}
   const text = searchText(raw.search)
@@ -57,6 +72,8 @@ export function validateExercisesSearch(raw: Record<string, unknown>): Exercises
     const value = filterValue(raw[key], options)
     if (value !== undefined) search[key] = value
   }
+  const source = sourceValue(raw.source)
+  if (source !== undefined) search.source = source
   const page = pageNumber(raw.page)
   if (page !== undefined) search.page = page
   return search
@@ -85,14 +102,30 @@ export function ExercisesPage() {
 
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-8">
-      <h1 className="mb-4 text-2xl font-semibold">Exercises</h1>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Exercises</h1>
+        <Link
+          to="/exercises/new"
+          className="inline-flex min-h-6 min-w-6 items-center rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+        >
+          New exercise
+        </Link>
+      </div>
       <div className="mb-6 flex flex-col gap-4">
         <ExerciseSearchForm
           key={search.search ?? ''}
           initialText={search.search ?? ''}
           onSearch={(text) => apply({ ...search, search: text, page: undefined })}
         />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <ExerciseFilterSelect
+            label="Source"
+            options={EXERCISE_SOURCES}
+            value={search.source ?? ''}
+            emptyLabel="All"
+            optionLabel={sourceLabel}
+            onChange={(value) => apply({ ...search, source: sourceValue(value), page: undefined })}
+          />
           {FILTERS.map(({ key, label, options }) => (
             <ExerciseFilterSelect
               key={key}
