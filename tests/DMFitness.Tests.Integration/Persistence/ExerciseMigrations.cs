@@ -22,8 +22,29 @@ public static class ExerciseMigrations
 	public const string AddCustomExercises = "20261223002728_AddCustomExercises";
 
 	/// <summary>
+	///		The latest migration, which reduces dbo.Exercises to a name, instructions and two muscle lists.
+	/// </summary>
+	public const string RemoveExerciseAttributes = "20261223212416_RemoveExerciseAttributes";
+
+	/// <summary>
+	///		Gets the names of the columns dbo.Exercises has after <see cref="RemoveExerciseAttributes"/>, as contract C-3 lists them.
+	/// </summary>
+	public static IReadOnlyList<string> LatestColumnNames { get; } =
+	[
+		"Id",
+		"SourceId",
+		"OwnerSubject",
+		"Name",
+		"PrimaryMuscles",
+		"SecondaryMuscles",
+		"Instructions",
+		"CreatedAt",
+		"UpdatedAt"
+	];
+
+	/// <summary>
 	///		Applies every migration up to and including the given one by running the SQL script EF Core generates for them, without seeding.
-	///		Seeding goes through the current model, whose columns an earlier schema lacks, so it cannot run on a database held at an earlier migration.
+	///		Seeding goes through the current model, which does not write every column an earlier schema requires, so it cannot insert into a database held at an earlier migration.
 	/// </summary>
 	/// <param name="database">
 	///		The empty database to migrate.
@@ -68,7 +89,42 @@ public static class ExerciseMigrations
 	}
 
 	/// <summary>
+	///		Brings an empty database to <see cref="AddCustomExercises"/> holding the whole catalog, without ever applying a later migration.
+	///		It applies <see cref="AddDataProtectionKeys"/> by script, inserts every seed record with <see cref="ExerciseTable.InsertCatalogWithRetiredColumnsAsync"/>, and then migrates to <see cref="AddCustomExercises"/> through the application's context, whose seeding finds no catalog row missing.
+	///		The script cannot take a database to <see cref="AddCustomExercises"/> itself: running it fails with "Invalid column name 'OwnerSubject'".
+	/// </summary>
+	/// <param name="database">
+	///		The empty database to migrate.
+	/// </param>
+	/// <param name="cancellationToken">
+	///		Token used to cancel the operation.
+	/// </param>
+	/// <returns>
+	///		A task that completes when the database is at <see cref="AddCustomExercises"/>.
+	/// </returns>
+	public static async Task MigrateToAddCustomExercisesWithCatalogAsync(
+		SqlServerTestDatabase database,
+		CancellationToken cancellationToken)
+	{
+		await ApplyScriptAsync(
+			database,
+			AddDataProtectionKeys,
+			cancellationToken);
+
+		await ExerciseTable.InsertCatalogWithRetiredColumnsAsync(
+			database.ConnectionString,
+			ExerciseSeedFile.Records,
+			cancellationToken);
+
+		await MigrateToAsync(
+			database,
+			AddCustomExercises,
+			cancellationToken);
+	}
+
+	/// <summary>
 	///		Migrates the database up or down to the given migration through the application's context, which seeds the catalog afterwards as every migrate does.
+	///		Seeding inserts only the catalog rows that are missing, through the current model; ending at an earlier migration therefore needs a table that already holds the whole catalog, or the insert fails on a column the earlier schema requires.
 	/// </summary>
 	/// <param name="database">
 	///		The database to migrate.

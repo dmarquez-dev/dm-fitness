@@ -133,6 +133,47 @@ public static class ExerciseSchema
 	}
 
 	/// <summary>
+	///		Reads every default constraint whose parent is dbo.Exercises.
+	/// </summary>
+	/// <param name="connectionString">
+	///		A connection string to the database.
+	/// </param>
+	/// <param name="cancellationToken">
+	///		Token used to cancel the operation.
+	/// </param>
+	/// <returns>
+	///		Each constraint as "constraint name on column name", in that order.
+	/// </returns>
+	public static async Task<IReadOnlyList<string>> ReadDefaultConstraintsAsync(
+		string connectionString,
+		CancellationToken cancellationToken)
+	{
+		await using var connection = new SqlConnection(connectionString);
+
+		await connection.OpenAsync(cancellationToken);
+
+		await using var command = connection.CreateCommand();
+
+		command.CommandText =
+			"SELECT dc.name + N' on ' + c.name "
+			+ "FROM sys.default_constraints AS dc "
+			+ "INNER JOIN sys.columns AS c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id "
+			+ "WHERE dc.parent_object_id = OBJECT_ID(N'dbo.Exercises') "
+			+ "ORDER BY dc.name;";
+
+		await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
+		var constraints = new List<string>();
+
+		while (await reader.ReadAsync(cancellationToken))
+		{
+			constraints.Add(reader.GetString(0));
+		}
+
+		return constraints;
+	}
+
+	/// <summary>
 	///		Reads the database's default collation, which a column created without a collation takes.
 	/// </summary>
 	/// <param name="connectionString">

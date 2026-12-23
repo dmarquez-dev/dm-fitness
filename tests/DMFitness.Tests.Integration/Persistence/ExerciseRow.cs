@@ -10,7 +10,7 @@ namespace DMFitness.Tests.Integration.Persistence;
 ///		The row's creation time.
 /// </param>
 /// <param name="Fields">
-///		The row's ten data fields.
+///		The row's five data fields.
 /// </param>
 public sealed record ExerciseRow(
 	Guid Id,

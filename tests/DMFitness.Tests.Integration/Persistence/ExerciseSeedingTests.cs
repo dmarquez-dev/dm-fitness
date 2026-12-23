@@ -199,6 +199,7 @@ public class ExerciseSeedingTests
 				StringComparer.Ordinal)
 			.ToList();
 
+		actual.Should().HaveCount(CatalogSize);
 		actual.Should().BeEquivalentTo(
 			expected,
 			options =>

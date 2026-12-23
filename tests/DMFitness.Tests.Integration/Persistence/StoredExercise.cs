@@ -1,7 +1,8 @@
 namespace DMFitness.Tests.Integration.Persistence;
 
 /// <summary>
-///		Every column of one row of dbo.Exercises after the migration AddCustomExercises, as <see cref="ExerciseTable"/> reads it, catalog and custom rows alike.
+///		The columns of one row of dbo.Exercises that every schema from the migration AddCustomExercises on has, as <see cref="ExerciseTable"/> reads them, catalog and custom rows alike.
+///		After the latest migration these are every column of the row.
 ///		The list columns keep their stored JSON text, so two values are equal exactly when the stored rows are.
 /// </summary>
 /// <param name="Id">
@@ -22,18 +23,6 @@ namespace DMFitness.Tests.Integration.Persistence;
 /// <param name="Name">
 ///		The exercise's name.
 /// </param>
-/// <param name="Force">
-///		The force, or null.
-/// </param>
-/// <param name="Level">
-///		The level.
-/// </param>
-/// <param name="Mechanic">
-///		The mechanic, or null.
-/// </param>
-/// <param name="Equipment">
-///		The equipment, or null.
-/// </param>
 /// <param name="PrimaryMuscles">
 ///		The primary muscles, as stored JSON text.
 /// </param>
@@ -43,9 +32,6 @@ namespace DMFitness.Tests.Integration.Persistence;
 /// <param name="Instructions">
 ///		The instructions, as stored JSON text.
 /// </param>
-/// <param name="Category">
-///		The category.
-/// </param>
 public sealed record StoredExercise(
 	Guid Id,
 	DateTimeOffset CreatedAt,
@@ -53,11 +39,6 @@ public sealed record StoredExercise(
 	string? OwnerSubject,
 	string? SourceId,
 	string Name,
-	string? Force,
-	string Level,
-	string? Mechanic,
-	string? Equipment,
 	string PrimaryMuscles,
 	string SecondaryMuscles,
-	string Instructions,
-	string Category);
+	string Instructions);

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using DMFitness.Application.Features.Exercises.DTOs;
 using DMFitness.Tests.Integration.Common.SqlServer;
 
 namespace DMFitness.Tests.Integration.Exercises;
@@ -94,7 +95,36 @@ public class CustomExerciseApiTests(
 	}
 
 	[Fact]
-	public async Task UpdateExercise_WithOptionalFieldsAbsent_ClearsThem()
+	public async Task CreateExercise_WithBodyHoldingOnlyANameAndPrimaryMuscles_ReturnsCreatedWithTheOtherListsEmpty()
+	{
+		// Arrange
+		await using var user = await SignInAsync("create-name-and-primary-owner");
+
+		var body = new JsonObject
+		{
+			["name"] = "Name And Primary Curl",
+			["primaryMuscles"] = new JsonArray("biceps")
+		};
+
+		// Act
+		using var response = await user.SendAsync(
+			HttpMethod.Post,
+			"/api/exercises",
+			body);
+
+		// Assert
+		response.StatusCode.Should().Be(HttpStatusCode.Created);
+
+		var created = await ExerciseApiJson.ReadAsync<ExerciseDto>(response);
+
+		created.Name.Should().Be("Name And Primary Curl");
+		created.PrimaryMuscles.Should().Equal("biceps");
+		created.SecondaryMuscles.Should().BeEmpty();
+		created.Instructions.Should().BeEmpty();
+	}
+
+	[Fact]
+	public async Task UpdateExercise_OwnCustomExerciseWithBodyHoldingOnlyANewName_ReturnsOkAndClearsTheLists()
 	{
 		// Arrange
 		await using var user = await SignInAsync("update-clears-owner");
@@ -103,9 +133,7 @@ public class CustomExerciseApiTests(
 
 		var body = new JsonObject
 		{
-			["name"] = "Clearable Press",
-			["level"] = "intermediate",
-			["category"] = "stretching"
+			["name"] = "Cleared Press"
 		};
 
 		// Act
@@ -119,14 +147,10 @@ public class CustomExerciseApiTests(
 
 		var fetched = await user.GetExerciseAsync(original.Id);
 
-		fetched.Force.Should().BeNull();
-		fetched.Mechanic.Should().BeNull();
-		fetched.Equipment.Should().BeNull();
+		fetched.Name.Should().Be("Cleared Press");
 		fetched.PrimaryMuscles.Should().BeEmpty();
 		fetched.SecondaryMuscles.Should().BeEmpty();
 		fetched.Instructions.Should().BeEmpty();
-		fetched.Level.Should().Be("intermediate");
-		fetched.Category.Should().Be("stretching");
 	}
 
 	[Fact]
@@ -411,7 +435,11 @@ public class CustomExerciseApiTests(
 
 		var fetched = await user.GetExerciseAsync(exercise.Id);
 
-		fetched.Level.Should().Be("expert");
+		fetched.Name.Should().Be("Steady Name Press");
+		fetched.Instructions.Should().Equal(
+			"Hold the dumbbells at your sides.",
+			"Curl them up.",
+			"Lower them slowly.");
 	}
 
 	[Fact]

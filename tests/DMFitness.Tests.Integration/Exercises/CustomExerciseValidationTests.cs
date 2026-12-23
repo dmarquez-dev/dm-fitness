@@ -47,7 +47,7 @@ public class CustomExerciseValidationTests(
 	}
 
 	[Fact]
-	public async Task CreateExercise_WithBodyBreakingEveryField_ReturnsValidationProblemNamingAllNineFieldsAndWritesNothing()
+	public async Task CreateExercise_WithBodyBreakingEveryField_ReturnsValidationProblemNamingExactlyTheFourFieldsAndWritesNothing()
 	{
 		// Arrange
 		await using var user = await SignInAsync("post-invalid-every-field");
@@ -65,7 +65,13 @@ public class CustomExerciseValidationTests(
 		// Assert
 		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 		response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
-		ExerciseApiJson.ErrorKeys(responseBody).Should().BeEquivalentTo(ExerciseRequestBody.FieldKeys);
+		ExerciseApiJson.ErrorKeys(responseBody).Should().BeEquivalentTo(
+		[
+			"name",
+			"primaryMuscles",
+			"secondaryMuscles",
+			"instructions"
+		]);
 
 		(await user.CountOwnAsync()).Should().Be(countBefore);
 	}
@@ -149,7 +155,7 @@ public class CustomExerciseValidationTests(
 	}
 
 	[Fact]
-	public async Task UpdateExercise_WithBodyBreakingEveryField_ReturnsValidationProblemNamingAllNineFieldsAndChangesNothing()
+	public async Task UpdateExercise_WithBodyBreakingEveryField_ReturnsValidationProblemNamingExactlyTheFourFieldsAndChangesNothing()
 	{
 		// Arrange
 		await using var user = await SignInAsync("put-invalid-every-field");
