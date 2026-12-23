@@ -18,13 +18,14 @@ export const CORS_HEADERS = {
   'Access-Control-Allow-Credentials': 'true',
 }
 
-// Answers a CORS preflight the way the API does, for requests that send X-Requested-With.
-function fulfillPreflight(route: Route) {
+// Answers a CORS preflight the way the API does, for requests that send X-Requested-With: the
+// methods and headers are the ones the API's CORS policy allows.
+export function fulfillPreflight(route: Route) {
   return route.fulfill({
     status: 204,
     headers: {
       ...CORS_HEADERS,
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE',
       'Access-Control-Allow-Headers': 'X-Requested-With, Content-Type',
     },
   })
