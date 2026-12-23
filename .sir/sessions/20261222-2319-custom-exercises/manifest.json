@@ -1,0 +1,269 @@
+{
+  "session": "20261222-2319-custom-exercises",
+  "track": "standard",
+  "baseBranch": "main",
+  "createdAt": "2026-12-22T23:55:30Z",
+  "contracts": [
+    "contracts/http-api.yaml",
+    "contracts/server.md",
+    "contracts/client.ts",
+    "contracts/client-ui.md"
+  ],
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Domain: custom exercises on Exercise, the exercise policy and the server vocabularies",
+      "agent": "sir-backend-engineer",
+      "domain": "backend",
+      "owns": [
+        "src/DMFitness.Domain/Entities/Exercise/**",
+        "src/DMFitness.Domain/Policies/**",
+        "tests/DMFitness.Tests.Unit/Domain/Entities/Exercise/**",
+        "tests/DMFitness.Tests.Unit/Domain/Policies/**"
+      ],
+      "dependsOn": [],
+      "acceptance": [
+        "Exercise, PolicyResult, ExerciseVocabulary and ExercisePolicy declare exactly the members contracts/server.md section 1 lists, in the files it names: Exercise gains `string? OwnerSubject`, `SourceId` becomes `string?`, and the catalog constructor keeps its signature.",
+        "A catalog exercise has no owner and a custom one has its owner (DoD item 1): a unit test shows an exercise built by the catalog constructor has OwnerSubject null, and one built by Exercise.CreateCustom has OwnerSubject equal to the given owner and SourceId null. Demonstration: assigning OwnerSubject from a constant in CreateCustom (ExerciseMethods.cs) makes the test fail under `dotnet test tests/DMFitness.Tests.Unit/DMFitness.Tests.Unit.csproj --filter FullyQualifiedName~Domain.Entities.Exercise`.",
+        "Exercise derives from AuditableEntity and Update records the modification (backend-conventions section 3, Entity Conventions: \"Mutable entities record a last-modified timestamp updated whenever state changes\"): a unit test shows UpdatedAt is null after CreateCustom and not null after Update. Demonstration: removing the Touch() call from Update makes it fail.",
+        "CreateCustom stores the name trimmed and every other value as given (DoD items 4 and 8): a unit test creating an exercise named \"  Cable Fly  \" with every optional field supplied finds Name \"Cable Fly\" and each other field equal to its argument. Demonstration: dropping the Trim call in CreateCustom (ExerciseMethods.cs) makes it fail.",
+        "Update replaces every field except the owner (DoD item 4): a unit test creates a custom exercise with one set of values, updates it with a second set in which every field differs (name padded with spaces), and finds every field equal to the second set (name trimmed) with OwnerSubject, SourceId, Id and CreatedAt unchanged. Demonstration: leaving one field (Category) unassigned in Update makes it fail.",
+        "A catalog exercise cannot be edited (DoD item 5): a unit test calls Update on an exercise built by the catalog constructor, gets DomainException, and finds every field unchanged. Demonstration: removing the catalog check from Update makes it fail.",
+        "Name rules (DoD item 6): a unit test theory that runs every case against both CreateCustom and Update gets DomainException whose message contains \"name\" for null, \"\", \"   \" and a name of 101 characters after trimming, and accepts a 100-character name padded with spaces on both sides, storing the 100 characters. Demonstration: changing the name limit comparison in ExercisePolicy.cs to allow 101 characters makes it fail.",
+        "Enumerated value rules (DoD items 6 and 7): a unit test theory run against both CreateCustom and Update gets DomainException whose message contains the field name for a level, category, force, mechanic or equipment outside its ExerciseVocabulary list, \"\" and a different letter case such as \"Beginner\" included, and for a null level or category; it accepts every vocabulary value of each field and a null force, mechanic or equipment. Demonstration: removing \"static\" from ExerciseVocabulary.Forces (ExerciseVocabulary.cs) makes it fail.",
+        "Muscle rules (DoD item 6): a unit test theory run against both methods gets DomainException naming primaryMuscles or secondaryMuscles for a value outside ExerciseVocabulary.Muscles, a null element, and a muscle repeated within that one list; it accepts the same muscle in both lists, as 9 of the 876 records of src/DMFitness.Infrastructure/Persistence/Seed/exercises.json do (measured by the architect with a node census of primaryMuscles against secondaryMuscles per record). Demonstration: removing the repeat check from ExercisePolicy.cs makes it fail.",
+        "Instruction rules (DoD item 6): a unit test theory run against both methods gets DomainException naming instructions for 31 steps, a step \"\", a step \"   \", a null step and a step of 1001 characters, and accepts 30 steps and a step of exactly 1000 characters. Demonstration: changing the step length comparison in ExercisePolicy.cs to allow 1001 characters makes it fail.",
+        "Owner rules: CreateCustom gets DomainException naming ownerSubject for null, \"\", \"   \" and a 256-character owner, and accepts a 255-character owner (ExercisePolicy.OwnerSubjectMaxLength, OpenID Connect Core 1.0 section 2). Demonstration: removing the owner check from CreateCustom makes it fail.",
+        "Each ExercisePolicy.Validate* method returns a PolicyResult and never throws (backend-conventions section 5, Policy Conventions: a policy \"Returns a result - never throws\"): a unit test per method passes a valid value, an invalid value and null, and asserts IsValid and that the Error of an invalid result begins with the method's field name. CreateCustom and Update raise DomainException carrying the failing policy's Error (section 5: construction delegates validation to the policy).",
+        "The server declares the six vocabularies once (DoD item 7): ExerciseVocabulary holds exactly the values contracts/server.md lists, and `grep -rlF '\"olympic weightlifting\"' src --include=*.cs` lists only src/DMFitness.Domain/Policies/ExerciseVocabulary.cs (at base it lists no file; control: `grep -cF '\"olympic weightlifting\"' src/DMFitness.Infrastructure/Persistence/Seed/exercises.json` stays 35).",
+        "The catalog constructor still applies none of the new rules, preserved and newly tested: a new unit test builds a catalog exercise whose instructions contain a blank step, as 2 of the 876 seed records do (measured by the architect on exercises.json), and gets no exception. Demonstration: calling ExercisePolicy.ValidateInstructions from the catalog constructor makes it fail.",
+        "Properties and constructors stay in Exercise.cs and CreateCustom and Update live in ExerciseMethods.cs (dotnet-format section 11, Entity File Split); every public type and member has XML documentation (dotnet-format section 9), and `dotnet build src/DMFitness.Domain/DMFitness.Domain.csproj` reports 0 warnings and 0 errors.",
+        "`dotnet test tests/DMFitness.Tests.Unit/DMFitness.Tests.Unit.csproj` reports 0 failed (at base it passed 72, per the orchestrator's verification probe). `dotnet build src/DMFitness.sln` reports 0 errors at this task's end; every warning it reports, if any, is in src/DMFitness.Infrastructure/Persistence/Seed/ExerciseSeeder.cs (T2's file) and comes from SourceId's new nullability. The integration suite is not run here: the entity's new mapped members leave the model ahead of the migrations until T2.",
+        "No file this task creates or changes gains a citation of a session record (DoD item 33): `grep -nE '\\.sir/|[0-9]{8}-[0-9]{4}-[a-z]'` over each such file finds no line that was not already in that file at the task's start. At base, 0 files under src/ and tests/ match (architect: grep -rIlE over src and tests excluding node_modules, bin and obj); the pattern matches `20261222-2319-custom-exercises` and does not match `20261203003725_AddExerciseCatalog`."
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "Database: the AddCustomExercises migration, the Exercises mapping and the seeder",
+      "agent": "sir-database-engineer",
+      "domain": "database",
+      "owns": [
+        "src/DMFitness.Infrastructure/Persistence/Configurations/ExerciseConfiguration.cs",
+        "src/DMFitness.Infrastructure/Persistence/Migrations/**",
+        "src/DMFitness.Infrastructure/Persistence/Seed/ExerciseSeeder.cs",
+        "tests/DMFitness.Tests.Integration/Persistence/**"
+      ],
+      "dependsOn": ["T1"],
+      "acceptance": [
+        "Exactly one new migration exists, `<timestamp>_AddCustomExercises.cs` with its `.Designer.cs` in src/DMFitness.Infrastructure/Persistence/Migrations, its 14-digit timestamp later than 20261218233429, and FitnessDbContextModelSnapshot.cs matches the model: `dotnet ef migrations has-pending-model-changes --project src/DMFitness.Infrastructure --startup-project src/DMFitness.Infrastructure` reports no pending changes.",
+        "The two existing migrations are not edited (database discipline: \"A released migration is never edited\"): 20261203003725_AddExerciseCatalog.cs, 20261218233429_AddDataProtectionKeys.cs and their .Designer.cs files are byte-identical to the copies the implementer takes at the task's start.",
+        "The columns of dbo.Exercises match contracts/server.md section 3 (DoD items 1 and 2): an integration test on a database migrated to the latest migration reads sys.columns and finds OwnerSubject nvarchar(255) NULL with collation Latin1_General_100_BIN2, SourceId nvarchar(100) NULL, Name nvarchar(100) NOT NULL with collation Latin1_General_100_CI_AS_SC, and UpdatedAt datetimeoffset NULL. Demonstration: changing the Name collation literal in AddCustomExercises' Up to SQL_Latin1_General_CP1_CI_AS makes it fail.",
+        "SourceId stays unique among catalog rows (DoD item 2): an integration test inserting, with plain SQL, a row whose SourceId equals a seeded row's gets SQL Server error 2601 naming IX_Exercises_SourceId, and inserting two rows with a null SourceId succeeds. Demonstration: making IX_Exercises_SourceId non-unique in AddCustomExercises' Up makes it fail.",
+        "One owner's names are unique ignoring letter case, enforced by the constraint (database discipline: \"A uniqueness rule is enforced by a constraint, never by an application check alone\"): an integration test inserting with plain SQL two rows with the same OwnerSubject whose names differ only in letter case, once with \"Cable Fly\"/\"cable fly\" and once with \"Élan Squat\"/\"ÉLAN SQUAT\", gets error 2601 naming IX_Exercises_OwnerSubject_Name for each second row. The architect measured this outcome on localhost\\Dev (SQL Server 17.0.1125.2) with a temporary table carrying the same two collations and filtered unique index. Demonstration: dropping the uniqueness of IX_Exercises_OwnerSubject_Name in AddCustomExercises' Up makes it fail.",
+        "The owner-name constraint rejects nothing else: an integration test finds that the same name under another OwnerSubject, a name equal to a catalog row's, and two rows with the same name whose OwnerSubject values differ only in letter case (\"user-a\"/\"USER-A\", since a sub is compared exactly) each insert successfully. Demonstration: changing the OwnerSubject collation in AddCustomExercises' Up to Latin1_General_100_CI_AS makes it fail.",
+        "An explicitly named index serves the list query's \"catalog rows plus one owner's rows, ordered by Name then Id\" (DoD item 2): an integration test reading sys.indexes and sys.index_columns finds an index whose first key column is Name and whose key or included columns contain OwnerSubject. Demonstration: removing OwnerSubject from that index in AddCustomExercises' Up makes it fail.",
+        "Up applies to an existing database (DoD item 2): an integration test brings a new database to 20261218233429_AddDataProtectionKeys holding the 876 seed records (by whatever means the old schema accepts), migrates it to the latest migration, and finds 876 rows, each field for field equal to its seed record, each with OwnerSubject null.",
+        "Down restores the previous schema (DoD item 2): an integration test migrates a database with no custom row up to the latest migration and back down to 20261218233429_AddDataProtectionKeys, and finds the columns (name, type, max length, nullability, collation) and the indexes (name, uniqueness, filter, key and included columns) of dbo.Exercises equal to those of a database migrated only to 20261218233429_AddDataProtectionKeys. Demonstration: omitting the restore of Name's previous collation from AddCustomExercises' Down makes it fail.",
+        "Down declares when it cannot run (database discipline: \"Every migration is independently reversible or explicitly declares that it is not, with the reason\"): an integration test with one row whose OwnerSubject is not null finds that migrating down to 20261218233429_AddDataProtectionKeys fails with an error whose message says custom exercises must be removed first, and that the schema and every row are unchanged afterwards. Demonstration: removing that guard from Down makes it fail.",
+        "Seeding is unchanged for the catalog (DoD item 3): the seeding integration tests in tests/DMFitness.Tests.Integration/Persistence assert that an empty database migrates to 876 rows each with OwnerSubject null and UpdatedAt null, and that a second run inserts nothing and changes no row. Demonstration: setting OwnerSubject on each new entity through its EF Core entry in ExerciseSeeder.cs makes it fail.",
+        "The server vocabularies match the seed (DoD item 7): an integration test asserts that each ExerciseVocabulary list equals, as a set, the distinct non-null values ExerciseSeedFile.Records use for its field (Muscles: primary and secondary together). Measured by the architect on exercises.json (876 records): 3 levels, 7 categories, 3 forces, 2 mechanics, 12 equipment values and 17 muscles, each also having null for force, mechanic and equipment. Reviewer-reproduced: remove \"static\" from ExerciseVocabulary.Forces in src/DMFitness.Domain/Policies/ExerciseVocabulary.cs (T1's file) and the test fails.",
+        "ExerciseConfiguration takes the Name and OwnerSubject maximum lengths from ExercisePolicy.NameMaxLength and ExercisePolicy.OwnerSubjectMaxLength, so the column and the domain rule have one declaration (contracts/server.md section 1), and names every key and index it configures with HasName or HasDatabaseName (database discipline: \"Keys and constraints are named explicitly, never left to a generator\").",
+        "The persistence test helpers keep the members contracts/server.md section 4 lists, with their types and behaviour, so tests/DMFitness.Tests.Integration/Exercises/ExerciseCatalogApiTests.cs compiles and passes unchanged.",
+        "`dotnet build src/DMFitness.sln` reports 0 warnings and 0 errors at this task's end, the SourceId nullability in ExerciseSeeder.cs included.",
+        "`dotnet test src/DMFitness.sln` reports 0 failed in both test assemblies at this task's end.",
+        "No file this task creates or changes gains a citation of a session record (DoD item 33): `grep -nE '\\.sir/|[0-9]{8}-[0-9]{4}-[a-z]'` over each such file finds no line that was not already in that file at the task's start. At base, 0 files under src/ and tests/ match (architect: grep -rIlE over src and tests excluding node_modules, bin and obj); the pattern does not match migration ids such as `20261203003725_AddExerciseCatalog`."
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "Backend: create, update and delete commands, the owner-aware read side and the exercise endpoints",
+      "agent": "sir-backend-engineer",
+      "domain": "backend",
+      "owns": [
+        "src/DMFitness.Application/Features/Exercises/**",
+        "src/DMFitness.Application/Common/Interfaces/IExerciseReadRepository.cs",
+        "src/DMFitness.Application/Common/Interfaces/IExerciseRepository.cs",
+        "src/DMFitness.Infrastructure/Persistence/Repositories/**",
+        "src/DMFitness.Infrastructure/DependencyInjection.cs",
+        "src/DMFitness.Web/Features/Exercises/**",
+        "src/DMFitness.Web/Common/Errors/ErrorProblemMapping.cs",
+        "tests/DMFitness.Tests.Unit/Application/Features/Exercises/**"
+      ],
+      "dependsOn": ["T2"],
+      "acceptance": [
+        "ExerciseSummaryDto and ExerciseDto match contracts/server.md section 2, and every list item and detail carries isCustom, computed in the SQL projection as OwnerSubject not null (DoD item 17): tests/DMFitness.Tests.Integration/Exercises/ExerciseCatalogApiTests.cs, whose strict deserialization rejects a missing constructor parameter, passes unchanged.",
+        "The list and the get are owner-aware per contracts/http-api.yaml (DoD items 13 and 16): ListExercisesQuery, GetExerciseQuery and ExerciseListCriteria carry the caller's OwnerSubject and the list's source; ExerciseReadRepository returns catalog rows plus the caller's own rows, narrows to OwnerSubject null for source catalog and to the caller's rows for source mine, and GetByIdAsync returns null for another owner's row. The HTTP behaviour is tested by T4.",
+        "ListExercisesQueryHandlerTests and GetExerciseQueryHandlerTests assert that the owner and the source reach the repository unchanged. Demonstration: passing ExerciseSource.All in place of the query's source in ListExercisesQueryHandler.cs makes a test fail under `dotnet test tests/DMFitness.Tests.Unit/DMFitness.Tests.Unit.csproj --filter FullyQualifiedName~Features.Exercises`.",
+        "Name search ignores letter case in one place, the Name column's collation (DoD item 20): ExerciseReadRepository's filter compares Name to the term with no case folding on either side. `grep -c 'ToLower' src/DMFitness.Infrastructure/Persistence/Repositories/ExerciseReadRepository.cs` reports 0 (base: 2; control: `grep -c 'Contains(' ` on the same file reports at least 1, base 2), and ExerciseCatalogApiTests' mixed-case search test passes unchanged.",
+        "CreateExerciseCommand, UpdateExerciseCommand and DeleteExerciseCommand each have a handler and a validator under src/DMFitness.Application/Features/Exercises/Commands/<CommandName>/ (backend-conventions section 1, Layer Organization; section 2: a command \"Has a corresponding validator that runs before the handler\"); handlers are sealed classes with primary constructors returning Result<T>, and validators are sealed AbstractValidator subclasses (dotnet-format section 10).",
+        "Create handler (DoD items 9 and 15): unit tests show success returns an ExerciseDto with IsCustom true and the trimmed name after one Add and one SaveChanges, and that when the repository reports the owner already has the trimmed name the result fails with ErrorType.Conflict and nothing is added or saved. Demonstration: removing the conflict check from CreateExerciseCommandHandler.cs makes a test fail.",
+        "Update handler (DoD items 10, 12 and 15): unit tests show NotFound with nothing saved when the caller owns no exercise with the id; Conflict with nothing saved when another of the owner's exercises has the name, the name check excluding the exercise's own id; and success returning the updated ExerciseDto after one SaveChanges. Demonstration: passing no excluded id to the name check in UpdateExerciseCommandHandler.cs makes a test fail.",
+        "Delete handler (DoD items 11 and 12): unit tests show NotFound with nothing removed when the caller owns no exercise with the id, and success removing it and saving once. Demonstration: skipping the Remove call in DeleteExerciseCommandHandler.cs makes a test fail.",
+        "Validators (DoD items 6 and 14): one unit test case per rule of DoD item 6 and per missing name, level and category asserts a failure whose code maps to that field's contract key, and one command breaking all nine fields at once yields failures for all nine. Demonstration: deleting the instructions rule from CreateExerciseCommandValidator.cs makes a test fail.",
+        "Validators call ExercisePolicy for every field rule rather than restating it (backend-conventions section 5: command validators call the policy directly): `grep -rnE '\\b(30|100|255|1000)\\b' src/DMFitness.Application/Features/Exercises/Commands | grep -vE ':[0-9]+:[[:space:]]*//'` (numeric literals outside comment lines) and `grep -rlF '\"olympic weightlifting\"' src/DMFitness.Application` find nothing (the Commands directory does not exist at base, and the second finds no file at base). The architect checked the first predicate on a probe file: it matches `.MaximumLength(100);` and `steps.Count <= 30`, and does not match `var pageSize = 1001;` or a `///` line mentioning 100, and `grep -rc 'ExercisePolicy\\.' src/DMFitness.Application/Features/Exercises/Commands` finds at least one use per validator file. Validators accept every Id, Guid.Empty included, which answers 404 like any id no exercise has.",
+        "ErrorProblemMapping in src/DMFitness.Web/Common/Errors/ErrorProblemMapping.cs maps a failed result's first ErrorType per dotnet-guidelines section 9.4 (Validation 400, NotFound 404, Conflict 409, Unauthorized 401, Forbidden 403, Failure 500). Validation is written with TypedResults.ValidationProblem keyed by the camelCase top-level property name with any element index removed, per contracts/http-api.yaml; this follows the repository's existing ValidationProblem (ExerciseEndpoints.cs:134) and DoD item 14 rather than the discipline sample's list of {code, description}, and the frozen contract wins. NotFound and Conflict bodies carry the details the contract states.",
+        "The endpoints follow dotnet-guidelines sections 9.2 and 9.3: POST, PUT and DELETE are named private static async handlers returning typed Results<...> unions and taking a CancellationToken; each only maps input to a command or query, dispatches it and maps the result; the owner comes from ICurrentUser.Subject, never from the body, and a request reaching them with no Subject throws InvalidOperationException (500) rather than answering 400. The body binds to a Web-layer request model under src/DMFitness.Web/Features/Exercises/Requests/ with nullable members.",
+        "Each new operation carries the operationId, the Exercises tag, a summary and exactly the response statuses contracts/http-api.yaml gives it (DoD item 18), tested by T4.",
+        "IExerciseRepository and its Infrastructure implementation read the caller's owned exercise tracked, check an owner's name in SQL through the Name collation excluding an optional id, add, remove and save; AddInfrastructure registers it scoped (backend-conventions section 7: services holding request-scoped state use a scoped lifetime).",
+        "Unit test names follow MethodName_Scenario_ExpectedResult and each test is Arrange-Act-Assert (backend-conventions section 9).",
+        "`dotnet build src/DMFitness.sln` reports 0 warnings and 0 errors, and `dotnet test src/DMFitness.sln` reports 0 failed in both test assemblies, at this task's end.",
+        "No file this task creates or changes gains a citation of a session record (DoD item 33): `grep -nE '\\.sir/|[0-9]{8}-[0-9]{4}-[a-z]'` over each such file finds no line that was not already in that file at the task's start. At base, 0 files under src/ and tests/ match (architect: grep -rIlE over src and tests excluding node_modules, bin and obj)."
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "Integration tests: the custom exercise API, owner isolation, search, OpenAPI and the DomainException path",
+      "agent": "sir-test-engineer",
+      "domain": "test",
+      "owns": [
+        "tests/DMFitness.Tests.Integration/Exercises/**",
+        "tests/DMFitness.Tests.Integration/Common/ExceptionHandlingTests.cs",
+        "tests/DMFitness.Tests.Integration/Common/OpenApiTests.cs"
+      ],
+      "dependsOn": ["T3"],
+      "acceptance": [
+        "Every new SQL Server test class uses its own SqlServerApiFixture database; every test that signs in uses owner subjects (new DmAuthStub { Subject = ... }) that no other test in its class uses, and every custom exercise a test reads is one that test created; catalog rows come from the seed. So no test depends on another's rows (backend-conventions section 9, Isolation: \"Each test seeds its own data\"). Test names follow MethodName_Scenario_ExpectedResult.",
+        "Create (DoD item 9): a test POSTs a valid body and gets 201 whose Location is /api/exercises/{id} of the body's id, whose body has isCustom true and the trimmed name, and whose body equals a following GET of that id. Reviewer-reproduced: build the Location without the id in src/DMFitness.Web/Features/Exercises/ExerciseEndpoints.cs and the test fails.",
+        "Update (DoD item 10): a test PUTs new values for the caller's own custom exercise and gets 200 with every new value, and a following GET returns the same body. Reviewer-reproduced: skip SaveChanges in src/DMFitness.Application/Features/Exercises/Commands/UpdateExercise/UpdateExerciseCommandHandler.cs and the test fails.",
+        "Delete (DoD item 11): a test DELETEs the caller's own custom exercise and gets 204 with an empty body, and a following GET of the id answers 404. Reviewer-reproduced: skip the Remove call in DeleteExerciseCommandHandler.cs and the test fails.",
+        "PUT is refused without a trace (DoD item 12): a theory PUTs a valid body to a catalog exercise's id, another user's custom exercise's id, an unknown GUID and \"not-a-guid\", and each answers 404 application/problem+json with detail \"Exercise not found.\" (never 403), after which the target, where it exists, is unchanged. Reviewer-reproduced: make the owned-exercise lookup in src/DMFitness.Infrastructure/Persistence/Repositories ignore the owner and the other-user case fails.",
+        "DELETE is refused without a trace (DoD item 12): the same four cases for DELETE each answer 404 application/problem+json with detail \"Exercise not found.\" (never 403), and the target, where it exists, is still returned by GET to its owner. Reviewer-reproduced: the same owner-ignoring lookup makes the other-user case fail.",
+        "Another user's custom exercise is not found (DoD item 13): GET /api/exercises/{id} of user B's custom exercise, signed in as user A, answers 404 ProblemDetails, while B gets 200. Reviewer-reproduced: make GetByIdAsync in ExerciseReadRepository.cs ignore the owner and the test fails.",
+        "POST validation (DoD item 14): a theory with one case per rule of DoD item 6 and per missing name, level and category gets 400 application/problem+json whose errors keys are exactly the failing field's contract key, and one body breaking all nine fields gets all nine keys; after each, the caller's GET /api/exercises?source=mine totalCount is unchanged. Reviewer-reproduced: delete the instructions rule from CreateExerciseCommandValidator.cs and the instruction cases fail.",
+        "PUT validation (DoD item 14): the same cases sent as PUT to the caller's own custom exercise each answer 400 with the failing field's key, and a following GET returns the exercise unchanged. Reviewer-reproduced: delete the name rule from UpdateExerciseCommandValidator.cs and the name cases fail.",
+        "Duplicate names are refused (DoD item 15): POSTing \"cable fly\" when the caller owns \"Cable Fly\", POSTing \"élan squat\" when the caller owns \"Élan Squat\", and PUTting another of the caller's exercises to \"CABLE FLY\" each answer 409 application/problem+json with detail \"You already have a custom exercise with this name.\", and nothing is written. Reviewer-reproduced: remove the conflict check from CreateExerciseCommandHandler.cs and the POST cases fail.",
+        "Allowed names are accepted (DoD item 15): POSTing \"Barbell Curl\" (a seed record's name, present once in exercises.json) answers 201, POSTing a name another user owns answers 201, a PUT that keeps the exercise's own name answers 200, and a PUT that changes only its letter case answers 200 and stores the new case. Reviewer-reproduced: pass no excluded id to the name check in UpdateExerciseCommandHandler.cs and the keep-own-name case fails.",
+        "The list shows the caller's own and never another's (DoD item 16): with custom exercises of users A and B in the database, A's GET /api/exercises walked page by page contains each of A's exercises, none of B's, and totalCount 876 plus A's count. Reviewer-reproduced: drop the owner condition from the list filter in ExerciseReadRepository.cs and the test fails.",
+        "The source filter narrows the list (DoD item 16): A's source=catalog answers totalCount 876 with every item isCustom false, and source=mine answers exactly A's exercises with every item isCustom true. Reviewer-reproduced: map \"mine\" to the catalog source in ExerciseEndpoints.cs and the test fails.",
+        "An invalid source is refused (DoD item 16): source values \"\", \"Mine\", \"all\" and \"x\" each answer 400 ValidationProblem with an errors key \"source\". Reviewer-reproduced: treat an unknown source as absent in ExerciseEndpoints.cs and the test fails.",
+        "isCustom is set (DoD item 17): a list item and the detail of a custom exercise carry isCustom true, and those of a catalog exercise carry false. Reviewer-reproduced: project IsCustom as the constant false in ExerciseReadRepository.cs and the test fails.",
+        "OpenAPI (DoD item 18): for createExercise, updateExercise and deleteExercise, /openapi/v1.json gives the operationId, tags exactly [\"Exercises\"], a non-empty summary and exactly the response status codes contracts/http-api.yaml lists. Reviewer-reproduced: remove WithSummary from the update endpoint in ExerciseEndpoints.cs and the test fails.",
+        "Sign-in is required (DoD item 19): POST, PUT and DELETE without a session but with X-Requested-With: XMLHttpRequest each answer 401 ProblemDetails without a redirect. Reviewer-reproduced: add AllowAnonymous to the POST endpoint in ExerciseEndpoints.cs and the POST case fails.",
+        "The anti-forgery header is required, preserved and newly tested (DoD item 19): POST, PUT and DELETE signed in but without X-Requested-With each answer 400 ProblemDetails, and nothing is written. Reviewer-reproduced: exempt PUT in src/DMFitness.Web/Common/Security/CsrfHeaderMiddleware.cs and the PUT case fails.",
+        "Search ignores letter case for a non-ASCII name (DoD item 20): after the caller creates \"Élan Squat\", its GET /api/exercises?source=mine with search \"éLAN\" and with search \"ÉLAN SQ\" each return that exercise with totalCount 1; as a control, search \"Elan\" (no accent) returns totalCount 0, since the collation keeps accents and no seed name contains \"elan\" in any case (architect: `grep -ci elan` on exercises.json reports 0). Reviewer-reproduced: change the Name collation in the AddCustomExercises migration (src/DMFitness.Infrastructure/Persistence/Migrations) to Latin1_General_100_CS_AS_SC and the test fails.",
+        "A DomainException answers 400, preserved and newly tested (DoD item 21): with a health-check runner that throws DomainException, GET /health answers 400 application/problem+json with status 400, title \"The request violates a business rule.\", a traceId, and no exception message, type name or stack text; the existing 500 tests in ExceptionHandlingTests.cs still pass. Reviewer-reproduced: map every exception to 500 in src/DMFitness.Web/Common/Errors/GlobalExceptionHandler.cs and the test fails.",
+        "`dotnet build src/DMFitness.sln` reports 0 warnings and 0 errors (DoD item 30).",
+        "`dotnet test src/DMFitness.sln` reports 0 failed in both test assemblies (DoD item 30).",
+        "No file this task creates or changes gains a citation of a session record (DoD item 33): `grep -nE '\\.sir/|[0-9]{8}-[0-9]{4}-[a-z]'` over each such file finds no line that was not already in that file at the task's start. At base, 0 files under src/ and tests/ match (architect: grep -rIlE over src and tests excluding node_modules, bin and obj)."
+      ]
+    },
+    {
+      "id": "T5",
+      "title": "Client data layer: types, vocabularies, the create, update and delete API functions and the form libraries",
+      "agent": "sir-frontend-engineer",
+      "domain": "frontend",
+      "owns": [
+        "src/DMFitness.Client/package.json",
+        "src/DMFitness.Client/package-lock.json",
+        "src/DMFitness.Client/src/types/exercise.ts",
+        "src/DMFitness.Client/src/api/client.ts",
+        "src/DMFitness.Client/src/api/client.test.ts",
+        "src/DMFitness.Client/src/api/exerciseApi.ts",
+        "src/DMFitness.Client/src/api/exerciseApi.test.ts",
+        "src/DMFitness.Client/src/api/exerciseQueries.ts",
+        "src/DMFitness.Client/src/api/exerciseQueries.test.ts"
+      ],
+      "dependsOn": [],
+      "acceptance": [
+        "src/types/exercise.ts declares every item of the types/exercise.ts section of contracts/client.ts with those values and types: the four existing vocabularies unchanged, EXERCISE_FORCES ['pull', 'push', 'static'] and EXERCISE_MECHANICS ['compound', 'isolation'] (the distinct non-null force and mechanic values of the 876 records of src/DMFitness.Infrastructure/Persistence/Seed/exercises.json, measured by the architect with a node census), EXERCISE_SOURCES, the three limits, isCustom on ExerciseSummary and Exercise, source on ExerciseListParams, and ExerciseInput (DoD item 7, client side).",
+        "exerciseApi.create (DoD item 29): a Vitest test against a stubbed fetch shows it sends POST to /api/exercises with the input as the JSON body and the X-Requested-With: XMLHttpRequest and Content-Type: application/json headers, and resolves the 201 body. Demonstration: sending the request with PUT in exerciseApi.ts makes it fail under `npx vitest run src/api`.",
+        "exerciseApi.update (DoD item 29): a Vitest test shows it sends PUT to /api/exercises/{id} with the id URI-encoded and the input as the JSON body, resolves the 200 body, and rejects with an ApiError of status 404 on a 404 rather than resolving null. Demonstration: resolving null on 404 in update makes it fail.",
+        "exerciseApi.remove (DoD item 29): a Vitest test shows it sends DELETE to /api/exercises/{id} with X-Requested-With: XMLHttpRequest and resolves undefined on 204. Demonstration: sending POST in remove makes it fail.",
+        "Errors reach the caller intact (DoD items 25 and 29): Vitest tests show create and update reject a 400 problem+json response with an ApiError whose status is 400 and whose problem.errors equals the response's errors, and a 409 with an ApiError of status 409. Demonstration: discarding the parsed problem in client.ts makes them fail.",
+        "list sends source (DoD items 23 and 29): the existing parameter-order test covers eight parameters in the order search, muscle, equipment, level, category, source, page, pageSize, and a test shows source is omitted when undefined. Demonstration: moving source to the end of LIST_PARAM_ORDER makes it fail.",
+        "apiClient gains put, which sends PUT with X-Requested-With: XMLHttpRequest and a JSON body: a test in client.test.ts shows it. Demonstration: sending PATCH from put makes it fail.",
+        "exerciseQueries.ts exports exercisesQueryKey equal to ['exercises'], and a test in exerciseQueries.test.ts shows it is a prefix of both exerciseListQueryOptions(params).queryKey and exerciseQueryOptions(id).queryKey.",
+        "react-hook-form, zod at major version 4 and @hookform/resolvers are added as dependencies (frontend-conventions section 2: form state is \"react-hook-form + zod schemas\"; react-format section 8: Zod v4 syntax), each with license MIT in its installed package.json, and package-lock.json is the one npm wrote.",
+        "The API module tests stub fetch rather than mocking the module under test (vitest-guidelines section 7: API modules are tested one level lower, against a stubbed fetch).",
+        "`npm test` and `npm run lint` pass in src/DMFitness.Client, and `npx tsc -p tsconfig.app.json --noEmit` reports no error in a file this task owns. Errors it reports in src/pages/ExercisesPage.test.tsx or src/pages/ExerciseDetailPage.test.tsx, whose fixtures lack isCustom, belong to T6, which makes `npm run build` pass.",
+        "No file this task creates or changes gains a citation of a session record (DoD item 33): `grep -nE '\\.sir/|[0-9]{8}-[0-9]{4}-[a-z]'` over each such file finds no line that was not already in that file at the task's start (architect at base: 0 matching lines in package-lock.json and 0 files under src/, counted with grep -cE and grep -rIlE)."
+      ]
+    },
+    {
+      "id": "T6",
+      "title": "Client UI: source filter, Custom marker, create and edit forms, delete confirmation",
+      "agent": "sir-frontend-engineer",
+      "domain": "frontend",
+      "owns": [
+        "src/DMFitness.Client/src/pages/Exercise*.tsx",
+        "src/DMFitness.Client/src/components/Exercise*.tsx",
+        "src/DMFitness.Client/src/router.tsx",
+        "src/DMFitness.Client/src/test/**",
+        "src/DMFitness.Client/src/index.css"
+      ],
+      "dependsOn": ["T5"],
+      "acceptance": [
+        "Routes, accessible names, options and messages are exactly those of contracts/client-ui.md, and the pages import vocabularies, limits, types and API functions from src/types/exercise.ts and src/api/, declaring none of them again.",
+        "Source filter (DoD items 23 and 29): a Vitest test choosing \"Mine\" in the \"Source\" combobox finds exerciseApi.list called with source 'mine' and page 1 and the URL carrying source=mine; choosing \"All\" removes source from both. Demonstration: dropping source in validateExercisesSearch (ExercisesPage.tsx) makes it fail under `npx vitest run src/pages`.",
+        "Source deep link (DoD item 23): a Vitest test rendering /exercises?source=catalog finds \"Catalog\" selected and the list requested with source 'catalog', and /exercises?source=bogus reads as \"All\" with no source sent.",
+        "Custom marker in the list (DoD item 22): a Vitest test finds the text \"Custom\" inside the list item of an isCustom exercise and not inside a catalog one's. Demonstration: never rendering the marker in ExerciseList.tsx makes it fail.",
+        "Custom marker on the detail (DoD item 22): a Vitest test finds \"Custom\" on a custom exercise's detail page, outside the level-1 heading, and not on a catalog one's.",
+        "Create (DoD item 24): a Vitest test opens /exercises/new from the list's \"New exercise\" link, fills every control, submits \"Create exercise\" and finds exerciseApi.create called with the ExerciseInput the contract describes (null for None, [] for no muscles, one trimmed step per non-blank line) and the app on /exercises/{id}. Demonstration: sending the instructions text unsplit makes it fail.",
+        "Edit (DoD item 24): a Vitest test opens /exercises/{id}/edit from a custom exercise's \"Edit\" link, finds every control filled with the exercise's values, changes the name, submits \"Save changes\" and finds exerciseApi.update called with the id and the full input and the app on the detail page.",
+        "The edit route refuses what cannot be edited (DoD item 24): /exercises/{id}/edit of a catalog exercise, and of an id the API answers 404 for, shows the level-1 heading \"Exercise not found\" and no form.",
+        "Client-side validation (DoD item 25): an it.each Vitest test covers each row of the contract's client-side messages table, finding that message as the field's accessible description, aria-invalid=\"true\" on the field, and no API call. Demonstration: removing the name length rule from the form's zod schema makes it fail.",
+        "API field errors (DoD item 25): a Vitest test where create rejects with a 400 ApiError whose errors hold name and instructions shows each message as its field's accessible description and keeps every typed value; a 409 shows \"You already have a custom exercise with this name.\" on Name and keeps every typed value.",
+        "Other save failures (DoD item 25): a Vitest test shows a 500 rejection puts \"Could not save the exercise. Try again later.\" in a role alert above the submit button, and a 404 on update puts \"This exercise no longer exists.\" there.",
+        "Delete is confirmed (DoD items 26 and 29): a Vitest test pressing \"Delete\" on a custom exercise's detail finds an alertdialog named \"Delete exercise\" containing the exercise's name; \"Cancel\" closes it, exerciseApi.remove is not called and the exercise stays shown. Demonstration: calling remove when the page's Delete is pressed, before confirmation, makes it fail.",
+        "Confirming deletes (DoD item 26): a Vitest test confirming the dialog's \"Delete\" finds exerciseApi.remove called with the id and the app on /exercises; a rejected remove keeps the dialog open with the contract's alert text.",
+        "A catalog exercise has neither action (DoD item 26): a Vitest test finds no \"Edit\" link and no \"Delete\" button on a catalog exercise's detail page.",
+        "Focus on a failed submit (DoD item 27): Vitest tests find focus on Name after submitting an empty form, on Level when only the level is missing, and on Name after a 409. Demonstration: removing the focus call from the failed-submit path makes them fail.",
+        "Focus in and out of the confirmation (DoD item 27): a Vitest test finds focus on the dialog's \"Cancel\" when it opens and back on the page's \"Delete\" after Cancel and after Escape.",
+        "Every form control has a visible label that is its accessible name, and each muscle list is a group named by its legend (frontend discipline, Accessibility floor: \"Every form control has a programmatically associated label\"): every control of the contract's controls table is found by getByLabelText or getByRole with its name.",
+        "Target size and narrow layout are built in (DoD items 27 and 28): every control the contract names is at least 24 by 24 CSS pixels and the list, forms and detail fit a 360-pixel viewport without horizontal scrolling, styled with Tailwind utility classes only, with no inline style and no dark: variant (react-format section 5). T7 measures both in a browser.",
+        "The form is one react-hook-form form with one zod schema in Zod v4 syntax (frontend-conventions section 4; react-format section 8); only src/api/ calls fetch, and a successful create, update or delete invalidates exercisesQueryKey (frontend-conventions section 2: \"Invalidate related queries on mutation success\").",
+        "Component tests render through renderWithProviders and mock the API module with vi.mock('../api/exerciseApi') (vitest-guidelines sections 4 and 7), querying by role or label first (section 5).",
+        "`npm run build`, `npm run lint` and `npm test` pass in src/DMFitness.Client at this task's end, including the existing ExercisesPage and ExerciseDetailPage tests with fixtures given isCustom.",
+        "No file this task creates or changes gains a citation of a session record (DoD item 33): `grep -nE '\\.sir/|[0-9]{8}-[0-9]{4}-[a-z]'` over each such file finds no line that was not already in that file at the task's start."
+      ]
+    },
+    {
+      "id": "T7",
+      "title": "Playwright: create, edit, delete, source filter, focus, target size and 360-pixel layout",
+      "agent": "sir-test-engineer",
+      "domain": "test",
+      "owns": [
+        "src/DMFitness.Client/tests/e2e/**"
+      ],
+      "dependsOn": ["T6"],
+      "acceptance": [
+        "The new specs stub the API with page.route, answering with the CORS headers of tests/e2e/fixtures/api.ts and answering the preflights of POST, PUT and DELETE; they locate by role or label (playwright-guidelines section 4) and assert with web-first assertions (section 5).",
+        "Create (DoD item 29): a test follows \"New exercise\" from /exercises, fills every control, presses \"Create exercise\", and lands on /exercises/{id} with the name as the level-1 heading and \"Custom\" shown; the stub received one POST whose JSON body is the contract's ExerciseInput and whose X-Requested-With is XMLHttpRequest. Reviewer-reproduced: send the create request without instructions in T6's form page (src/DMFitness.Client/src/pages/) and the test fails.",
+        "Edit (DoD item 29): a test opens a custom exercise, follows \"Edit\", changes the name, presses \"Save changes\", and lands on the detail showing the new name; the stub received one PUT to that id. Reviewer-reproduced: navigate to /exercises instead of the detail after saving and the test fails.",
+        "Delete (DoD item 29): a test presses \"Delete\" on a custom exercise, confirms in the alertdialog \"Delete exercise\", and lands on /exercises; the stub received one DELETE. A second test presses \"Cancel\" and finds the exercise still shown and no DELETE sent. Reviewer-reproduced: skip the confirmation in T6's detail page and the Cancel test fails.",
+        "Source filter (DoD item 29): a test choosing \"Mine\" finds a list request with source=mine and source=mine in the URL, \"Catalog\" gives source=catalog, and \"All\" sends no source. Reviewer-reproduced: drop source from the list request in ExercisesPage.tsx and the test fails.",
+        "One error path (DoD item 25; playwright-guidelines section 11): a test whose stub answers the create with 409 finds \"You already have a custom exercise with this name.\" on Name and every typed value kept.",
+        "Focus in a real browser (DoD item 27): a failed submit of an empty create form leaves Name focused; opening the delete confirmation focuses its \"Cancel\"; pressing \"Cancel\" focuses the page's \"Delete\" again.",
+        "Target size (DoD item 27): on the create form, the edit form, a custom exercise's detail with its confirmation open, and the list, every control contracts/client-ui.md names has a bounding box at least 24 by 24 CSS pixels. Reviewer-reproduced: shrink the muscle checkboxes below 24 pixels in T6's form component and the test fails.",
+        "At a 360-pixel viewport the list, holding a custom exercise and the seed's longest name (58 characters, measured on exercises.json), has document scrollWidth equal to clientWidth (DoD item 28).",
+        "At a 360-pixel viewport the detail of a custom exercise with a 1000-character instruction has scrollWidth equal to clientWidth (DoD item 28).",
+        "At a 360-pixel viewport the create form, with a field error shown, has scrollWidth equal to clientWidth (DoD item 28).",
+        "At a 360-pixel viewport the edit form has scrollWidth equal to clientWidth (DoD item 28). Reviewer-reproduced for this and the three before: give the form a fixed width wider than 360 pixels in T6's form page and the form cases fail.",
+        "`npm run build` passes in src/DMFitness.Client (DoD item 31).",
+        "`npm run lint` passes in src/DMFitness.Client (DoD item 31).",
+        "`npm test` passes in src/DMFitness.Client (DoD item 31).",
+        "`npm run test:e2e` passes in src/DMFitness.Client, the existing specs included (DoD item 31).",
+        "No file this task creates or changes gains a citation of a session record (DoD item 33): `grep -nE '\\.sir/|[0-9]{8}-[0-9]{4}-[a-z]'` over each such file finds no line that was not already in that file at the task's start."
+      ]
+    },
+    {
+      "id": "T8",
+      "title": "Docs: roadmap status and the README's description and manual check",
+      "agent": "sir-architect",
+      "domain": "architecture",
+      "owns": [
+        "docs/roadmap.md",
+        "README.md"
+      ],
+      "dependsOn": [],
+      "acceptance": [
+        "docs/roadmap.md's milestone 3 status line reads \"**Status:** In progress. Features 1, 2 and 10 are done.\" (DoD item 32).",
+        "README.md's opening paragraph describes the exercise catalog together with a signed-in user's own custom exercises, instead of \"a read-only exercise catalog\" (DoD item 36).",
+        "README.md's exercise catalog manual check names the migrations a new database applies as AddExerciseCatalog, AddDataProtectionKeys and AddCustomExercises (DoD item 37).",
+        "README.md gains a custom exercises manual check that follows DoD item 35 step by step, using the page, control and button names of contracts/client-ui.md (DoD item 38).",
+        "docs/roadmap.md's milestone 2 status line names the sessions `20261124-0131-ci-pull-requests` and `20261202-0008-dm-auth-sso` as before and `20261222-2319-custom-exercises` for its feature 3, and no longer contains \"stays open\" or `.sir/backlog.md` (DoD item 39).",
+        "Neither file gains another citation of a session record (DoD item 33): `grep -nE '\\.sir/|[0-9]{8}-[0-9]{4}-[a-z]'` finds no line in README.md, and no line in docs/roadmap.md other than milestone 2's status line, that was not already in that file at the task's start (orchestrator at base: README.md 0 matching lines, docs/roadmap.md 6, counted with `grep -cE`)."
+      ]
+    }
+  ]
+}

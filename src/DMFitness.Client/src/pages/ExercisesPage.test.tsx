@@ -19,6 +19,7 @@ const curl: ExerciseSummary = {
   category: 'strength',
   equipment: 'barbell',
   primaryMuscles: ['biceps'],
+  isCustom: false,
 }
 
 const squat: ExerciseSummary = {
@@ -28,6 +29,17 @@ const squat: ExerciseSummary = {
   category: 'strength',
   equipment: 'barbell',
   primaryMuscles: ['quadriceps'],
+  isCustom: false,
+}
+
+const myPress: ExerciseSummary = {
+  id: '6f1c2a9e-1d2b-4c3a-9e8f-0a1b2c3d4e5f',
+  name: 'My Band Press',
+  level: 'beginner',
+  category: 'strength',
+  equipment: 'bands',
+  primaryMuscles: ['chest'],
+  isCustom: true,
 }
 
 function pageOf(items: ExerciseSummary[], totalCount = items.length, page = 1): ExercisePage {
@@ -223,5 +235,78 @@ describe('ExercisesPage', () => {
     expect(mockExerciseApi.list).toHaveBeenLastCalledWith(
       expect.objectContaining({ search: 'curl', level: 'beginner', page: 1 }),
     )
+  })
+
+  it('offers All, Catalog and Mine in that order in the Source select, starting at All', async () => {
+    renderCatalog()
+
+    const source = await screen.findByRole('combobox', { name: 'Source' })
+    expect(screen.getByLabelText('Source')).toBe(source)
+    const options = within(source).getAllByRole('option')
+    expect(options.map((option) => [option.textContent, (option as HTMLOptionElement).value])).toEqual([
+      ['All', ''],
+      ['Catalog', 'catalog'],
+      ['Mine', 'mine'],
+    ])
+    expect(source).toHaveValue('')
+  })
+
+  it('requests page 1 of mine and puts source=mine in the URL when Mine is chosen, and drops both for All', async () => {
+    const user = userEvent.setup()
+    mockExerciseApi.list.mockResolvedValue(pageOf([myPress], 45, 2))
+
+    const { router } = renderCatalog('/exercises?page=2')
+    const source = await screen.findByRole('combobox', { name: 'Source' })
+
+    await user.selectOptions(source, 'Mine')
+    await waitFor(() =>
+      expect(mockExerciseApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ source: 'mine', page: 1 })),
+    )
+    expect(router.state.location.search).toEqual({ source: 'mine' })
+    expect(source).toHaveValue('mine')
+
+    await user.selectOptions(source, 'All')
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    await waitFor(() => expect(mockExerciseApi.list.mock.lastCall?.[0]).not.toHaveProperty('source'))
+    expect(mockExerciseApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }))
+  })
+
+  it('selects Catalog and requests the catalog when the URL holds source=catalog', async () => {
+    renderCatalog('/exercises?source=catalog')
+
+    await screen.findByRole('link', { name: 'Barbell Curl' })
+    expect(screen.getByRole('combobox', { name: 'Source' })).toHaveValue('catalog')
+    expect(screen.getByRole('option', { name: 'Catalog', selected: true })).toBeInTheDocument()
+    expect(mockExerciseApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ source: 'catalog', page: 1 }))
+  })
+
+  it('reads an unknown source in the URL as All and sends no source', async () => {
+    renderCatalog('/exercises?source=bogus')
+
+    await screen.findByRole('link', { name: 'Barbell Curl' })
+    expect(screen.getByRole('option', { name: 'All', selected: true })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Source' })).toHaveValue('')
+    expect(mockExerciseApi.list).toHaveBeenCalled()
+    for (const [params] of mockExerciseApi.list.mock.calls) {
+      expect(params).not.toHaveProperty('source')
+    }
+  })
+
+  it('shows Custom inside the list item of a custom exercise and not inside a catalog one', async () => {
+    mockExerciseApi.list.mockResolvedValue(pageOf([curl, myPress]))
+
+    renderCatalog()
+
+    await screen.findByRole('link', { name: 'My Band Press' })
+    const [catalogItem, customItem] = within(screen.getByRole('list')).getAllByRole('listitem')
+    expect(within(customItem).getByText('Custom')).toBeVisible()
+    expect(within(catalogItem).queryByText('Custom')).not.toBeInTheDocument()
+    expect(catalogItem).not.toHaveTextContent(/custom/i)
+  })
+
+  it('links New exercise to the create form', async () => {
+    renderCatalog()
+
+    expect(await screen.findByRole('link', { name: 'New exercise' })).toHaveAttribute('href', '/exercises/new')
   })
 })

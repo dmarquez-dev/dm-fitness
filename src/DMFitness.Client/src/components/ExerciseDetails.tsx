@@ -1,9 +1,13 @@
-import { useId } from 'react'
+import { type ReactNode, useId } from 'react'
 
 import type { Exercise } from '../types/exercise'
 
+import { ExerciseCustomMarker } from './ExerciseCustomMarker'
+
 interface ExerciseDetailsProps {
   exercise: Exercise
+  // Shown below the heading, such as the owner's Edit and Delete.
+  actions?: ReactNode
 }
 
 interface HeadedListProps {
@@ -33,7 +37,7 @@ function HeadedList({ heading, items, ordered = false }: HeadedListProps) {
   )
 }
 
-export function ExerciseDetails({ exercise }: ExerciseDetailsProps) {
+export function ExerciseDetails({ exercise, actions }: ExerciseDetailsProps) {
   // Nullable fields are listed only when present, so a missing value is never shown as text.
   const facts: { label: string; value: string | null }[] = [
     { label: 'Level', value: exercise.level },
@@ -46,6 +50,12 @@ export function ExerciseDetails({ exercise }: ExerciseDetailsProps) {
   return (
     <>
       <h1 className="mb-4 text-2xl font-semibold wrap-anywhere">{exercise.name}</h1>
+      {exercise.isCustom ? (
+        <p className="mb-4">
+          <ExerciseCustomMarker />
+        </p>
+      ) : null}
+      {actions}
       <dl className="flex flex-col gap-1">
         {facts.map(({ label, value }) =>
           value === null ? null : (

@@ -27,7 +27,7 @@ public static class DependencyInjection
 	private static readonly TimeSpan DatabaseCheckTimeout = TimeSpan.FromSeconds(5);
 
 	/// <summary>
-	///		Registers the SQL Server database context, the exercise read repository, the health-check service with its database check, and the health-check runner.
+	///		Registers the SQL Server database context, the exercise read and write repositories, the health-check service with its database check, and the health-check runner.
 	///		Data Protection keys are stored in the same database under a fixed application name, so every API host on that database reads the same session cookies.
 	///		The connection string is read from "ConnectionStrings:FitnessDb" and validated here, so a missing value fails startup.
 	/// </summary>
@@ -92,6 +92,7 @@ public static class DependencyInjection
 		});
 
 		services.AddScoped<IExerciseReadRepository, ExerciseReadRepository>();
+		services.AddScoped<IExerciseRepository, ExerciseRepository>();
 
 		services.AddSingleton<IHealthCheckRunner, HealthCheckRunner>();
 

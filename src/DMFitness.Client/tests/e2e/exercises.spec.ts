@@ -36,6 +36,7 @@ const CATALOG: ExerciseSummary[] = [
     category: 'strength',
     equipment: 'barbell',
     primaryMuscles: ['biceps'],
+    isCustom: false,
   },
   {
     id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d02',
@@ -44,6 +45,7 @@ const CATALOG: ExerciseSummary[] = [
     category: 'olympic weightlifting',
     equipment: 'barbell',
     primaryMuscles: ['shoulders'],
+    isCustom: false,
   },
   {
     id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d03',
@@ -52,6 +54,7 @@ const CATALOG: ExerciseSummary[] = [
     category: 'strength',
     equipment: 'dumbbell',
     primaryMuscles: ['biceps'],
+    isCustom: false,
   },
   {
     id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d04',
@@ -60,6 +63,7 @@ const CATALOG: ExerciseSummary[] = [
     category: 'strength',
     equipment: 'machine',
     primaryMuscles: ['quadriceps'],
+    isCustom: false,
   },
   {
     id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d05',
@@ -68,6 +72,7 @@ const CATALOG: ExerciseSummary[] = [
     category: 'strength',
     equipment: 'barbell',
     primaryMuscles: ['triceps'],
+    isCustom: false,
   },
   {
     id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d06',
@@ -76,6 +81,7 @@ const CATALOG: ExerciseSummary[] = [
     category: 'cardio',
     equipment: 'other',
     primaryMuscles: ['quadriceps'],
+    isCustom: false,
   },
   {
     id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d07',
@@ -84,6 +90,7 @@ const CATALOG: ExerciseSummary[] = [
     category: 'strength',
     equipment: 'e-z curl bar',
     primaryMuscles: ['biceps'],
+    isCustom: false,
   },
 ]
 
@@ -427,7 +434,7 @@ test.describe('accessible names', () => {
     await signedIn(page)
     await page.goto('/exercises')
     await expect(exerciseLink(page, LONGEST_NAME)).toBeVisible()
-    await expect(page.getByRole('main').getByRole('combobox')).toHaveCount(4)
+    await expect(page.getByRole('main').getByRole('combobox')).toHaveCount(5)
 
     expect(await expectEveryControlNamed(page)).toBeGreaterThan(0)
   })

@@ -3,7 +3,8 @@
 An ASP.NET Core API (`src/DMFitness.Web` and the layers behind it) and a React client
 (`src/DMFitness.Client`). Today they hold the foundation (a health endpoint wired through every
 layer, and a client health page that shows what the API returns), sign-in through DM Auth SSO, and
-a read-only exercise catalog seeded from free-exercise-db.
+an exercise catalog seeded from free-exercise-db, listed together with a signed-in user's own
+custom exercises, which that user creates, edits and deletes and nobody else sees.
 
 DM Fitness will be a phone-first app for logging workouts and planning training programs. The
 [vision](docs/vision.md) says what it is for, and the [roadmap](docs/roadmap.md) sets out the
@@ -209,7 +210,8 @@ set as above, and SQL Server with the database migrated (see Database):
 The exercise catalog, which needs SQL Server and sign-in as above:
 
 1. Migrate and seed the database with the commands under Database. On a new database they apply
-   `AddExerciseCatalog` and `AddDataProtectionKeys`; on one already migrated they apply nothing.
+   `AddExerciseCatalog`, `AddDataProtectionKeys` and `AddCustomExercises`; on one already migrated
+   they apply nothing.
 2. Run the API and the client as above.
 3. In the browser's developer tools, switch to a phone-width viewport (for example 390 pixels
    wide), open `http://localhost:5173` and sign in.
@@ -221,6 +223,32 @@ The exercise catalog, which needs SQL Server and sign-in as above:
    list and the count narrow again.
 7. Select an exercise. Its detail page opens and shows its **Primary muscles** and, where
    the exercise has them, its **Instructions**.
+
+Custom exercises, which need SQL Server and sign-in as above, a second user in your local DM Auth,
+and a second browser profile to sign that user in:
+
+1. Migrate the database with the commands under Database, so that it has `AddCustomExercises`.
+2. Run the API and the client as above.
+3. In the browser's developer tools, switch to a 360-pixel-wide viewport, open
+   `http://localhost:5173`, sign in and select **Exercises** in the header.
+4. Select **New exercise**. In the **New exercise** form, enter a **Name** such as
+   `My Test Row`, choose a **Level** and a **Category**, and select **Create exercise**. The
+   exercise's detail page opens and shows **Custom**, an **Edit** link and a **Delete** button.
+5. Select **Exercises** in the header and choose **Mine** in **Source**. The list shows the new
+   exercise, marked **Custom**.
+6. Choose **All** in **Source**, type the name in a different case, such as `my test row`, in
+   **Search exercises** and select **Search**. The list shows the exercise.
+7. Select the exercise, then **Edit**. The **Edit exercise** form shows its current values. Change
+   the **Name**, for example to `My Test Row Edited`, and select **Save changes**. The detail page
+   shows the new name. Copy its address from the address bar.
+8. In the second browser profile, open `http://localhost:5173` and sign in as the second user.
+   Select **Exercises** in the header and choose **Mine** in **Source**. The list does not show
+   the exercise. Choose **All**, type its name in **Search exercises** and select **Search**. The
+   list does not show it either.
+9. In the same profile, open the address you copied. The page shows **Exercise not found**.
+10. Back in the first profile, on the exercise's detail page, select **Delete**. The **Delete
+    exercise** confirmation names the exercise. Select its **Delete**. The list opens; choose
+    **Mine** in **Source**, and the exercise is no longer there.
 
 Readiness, which needs SQL Server:
 

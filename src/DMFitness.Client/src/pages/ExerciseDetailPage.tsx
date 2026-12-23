@@ -1,9 +1,11 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { exerciseQueryOptions } from '../api/exerciseQueries'
+import { exerciseApi } from '../api/exerciseApi'
+import { exerciseQueryOptions, exercisesQueryKey } from '../api/exerciseQueries'
 import { ExerciseDetails } from '../components/ExerciseDetails'
+import { ExerciseOwnerActions } from '../components/ExerciseOwnerActions'
 
 interface ExerciseDetailPageProps {
   exerciseId: string
@@ -11,7 +13,18 @@ interface ExerciseDetailPageProps {
 
 // The route (router.tsx) reads $exerciseId and passes it in, so this page renders under any router.
 export function ExerciseDetailPage({ exerciseId }: ExerciseDetailPageProps) {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { data, isError, isPending } = useQuery(exerciseQueryOptions(exerciseId))
+
+  const deletion = useMutation({
+    mutationFn: () => exerciseApi.remove(exerciseId),
+    onSuccess: async () => {
+      // Leave first, so the refetch of this deleted exercise never shows it as not found here.
+      await navigate({ to: '/exercises' })
+      void queryClient.invalidateQueries({ queryKey: exercisesQueryKey })
+    },
+  })
 
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-8">
@@ -30,7 +43,21 @@ export function ExerciseDetailPage({ exerciseId }: ExerciseDetailPageProps) {
       ) : data === null ? (
         <h1 className="text-2xl font-semibold">Exercise not found</h1>
       ) : (
-        <ExerciseDetails exercise={data} />
+        <ExerciseDetails
+          exercise={data}
+          actions={
+            data.isCustom ? (
+              <ExerciseOwnerActions
+                exerciseId={data.id}
+                exerciseName={data.name}
+                isDeleting={deletion.isPending}
+                deleteFailed={deletion.isError}
+                onDelete={() => deletion.mutate()}
+                onDeleteDismissed={() => deletion.reset()}
+              />
+            ) : null
+          }
+        />
       )}
     </main>
   )

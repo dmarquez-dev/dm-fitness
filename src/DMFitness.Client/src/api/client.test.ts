@@ -48,6 +48,19 @@ describe('apiClient', () => {
     expect(init.body).toBe(JSON.stringify({ name: 'a' }))
   })
 
+  it('sends a PUT with credentials included, X-Requested-With XMLHttpRequest and the body as JSON', async () => {
+    const fetchMock = stubFetch(noContent)
+
+    await apiClient.put('/api/things/1', { name: 'c' })
+
+    const { init, headers } = onlyCall(fetchMock)
+    expect(init.method).toBe('PUT')
+    expect(init.credentials).toBe('include')
+    expect(headers.get('X-Requested-With')).toBe('XMLHttpRequest')
+    expect(headers.get('Content-Type')).toBe('application/json')
+    expect(init.body).toBe(JSON.stringify({ name: 'c' }))
+  })
+
   it('sends a PATCH with credentials included and X-Requested-With XMLHttpRequest', async () => {
     const fetchMock = stubFetch(noContent)
 

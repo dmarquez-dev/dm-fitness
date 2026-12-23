@@ -1,0 +1,77 @@
+{
+  "session": "20261222-2319-custom-exercises",
+  "updatedAt": "2026-12-23T19:45:22Z",
+  "worktree": "C:/Users/dmarq/Development/Repos/dm-fitness/.claude-worktrees/20261222-2319-custom-exercises",
+  "branch": "feat/custom-exercises",
+  "verification": [
+    {
+      "command": "dotnet build src/DMFitness.sln",
+      "runnable": true,
+      "probe": "Build succeeded. 0 Warning(s) 0 Error(s)"
+    },
+    {
+      "command": "dotnet test src/DMFitness.sln",
+      "runnable": true,
+      "probe": "Run with --no-build: Passed! Failed: 0, Passed: 72 (DMFitness.Tests.Unit.dll); Passed! Failed: 0, Passed: 141, Duration: 21 s (DMFitness.Tests.Integration.dll)"
+    },
+    {
+      "command": "npm run build",
+      "runnable": true,
+      "probe": "Re-probed after npm ci (Gate 2 D1): exit=0, ✓ built in 233ms; first probe: 'tsc' is not recognized, exit=1"
+    },
+    {
+      "command": "npm run lint",
+      "runnable": true,
+      "probe": "Re-probed after npm ci (Gate 2 D1): eslint . exit=0; first probe: 'eslint' is not recognized, exit=1"
+    },
+    {
+      "command": "npm test",
+      "runnable": true,
+      "probe": "Re-probed after npm ci (Gate 2 D1): Test Files 12 passed (12), Tests 74 passed (74), exit=0; first probe: 'vitest' is not recognized, exit=1"
+    },
+    {
+      "command": "npm run test:e2e",
+      "runnable": true,
+      "probe": "Re-probed after npm ci (Gate 2 D1): 29 passed (7.5s), exit=0; first probe: 'playwright' is not recognized, exit=1"
+    }
+  ],
+  "tasks": [
+    { "id": "T1", "status": "done", "startRef": "a493bbcbf21426944f1625db1268ffd50b885847", "model": "opus", "revisionRounds": 0, "commit": "5d6eb53321bcdbdda47f382611d16f7c7b23182b" },
+    { "id": "T2", "status": "done", "startRef": "5d6eb53321bcdbdda47f382611d16f7c7b23182b", "model": "opus", "revisionRounds": 0, "commit": "0cd27b55b408406d70f693813c9fabbabc069bb3" },
+    { "id": "T3", "status": "done", "startRef": "0cd27b55b408406d70f693813c9fabbabc069bb3", "model": "opus", "revisionRounds": 0, "commit": "2f136ed76a7bfaeb13ca5e93282b13cbd46ba2d6" },
+    { "id": "T4", "status": "done", "startRef": "2f136ed76a7bfaeb13ca5e93282b13cbd46ba2d6", "model": "opus", "revisionRounds": 0, "commit": "113548123d914719ad31cda83f93981070eb7b20" },
+    { "id": "T5", "status": "done", "startRef": "a493bbcbf21426944f1625db1268ffd50b885847", "model": "opus", "revisionRounds": 0, "commit": "310c0799dbaec1911466bc3602906e63e506b7bf" },
+    { "id": "T6", "status": "done", "startRef": "310c0799dbaec1911466bc3602906e63e506b7bf", "model": "opus", "revisionRounds": 1, "commit": "dd60edbabbc0c65e032ce960982f11536b28e39f" },
+    { "id": "T7", "status": "done", "startRef": "37608e4a1952029aabb47601915552d1ff3803d8", "model": "opus", "revisionRounds": 0, "commit": "cb99586957740edb49888a2fec662bb5fb8f1570" },
+    { "id": "T8", "status": "done", "startRef": "a493bbcbf21426944f1625db1268ffd50b885847", "model": "opus", "revisionRounds": 0, "commit": "a50fae6f8bdebf05a3be7bfc931316b79f83fb45" }
+  ],
+  "escalations": [
+    {
+      "id": "E1",
+      "taskId": "T5",
+      "question": "T5 adds react-hook-form, zod 4 and @hookform/resolvers to the client, which the frontend discipline prescribes for forms but package.json lacks; and the worktree has no node_modules, so no client command runs until something installs them. Add the three packages, and run npm ci in the worktree now?",
+      "reason": "expensive-to-reverse",
+      "options": [
+        {
+          "summary": "Add the three packages in T5, and run npm ci in the worktree before the freeze",
+          "rationale": "The frontend discipline prescribes react-hook-form with zod schemas for form state; installing now lets the client criteria's commands be run before the freeze.",
+          "evidence": { "kind": "repo", "sources": [".sir/sessions/20261222-2319-custom-exercises/disciplines/frontend.md", "src/DMFitness.Client/package.json"] }
+        },
+        {
+          "summary": "No new packages: plain React state and a hand-written validator; run npm ci now",
+          "rationale": "Avoids three new dependencies, but departs from the discipline and hand-writes what the libraries give.",
+          "evidence": { "kind": "judgment" }
+        },
+        {
+          "summary": "Add the packages, but install nothing before the freeze",
+          "rationale": "No network command before sign-off; the client criteria's commands then go unchecked until T5 runs.",
+          "evidence": { "kind": "judgment" }
+        }
+      ],
+      "resolved": true,
+      "answer": "Add the three packages in T5, and run npm ci in the worktree now (Gate 2). npm ci ran before the freeze; the four client commands then passed, and the criteria commands npx vitest run src/api, npx vitest run src/pages and npx tsc -p tsconfig.app.json --noEmit each ran with exit 0."
+    }
+  ],
+  "amendments": [],
+  "metrics": { "userInteractions": 3, "escalationsRaised": 1, "reviewRounds": 1 }
+}

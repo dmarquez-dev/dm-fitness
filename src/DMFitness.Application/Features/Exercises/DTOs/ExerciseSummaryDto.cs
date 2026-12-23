@@ -1,7 +1,8 @@
 namespace DMFitness.Application.Features.Exercises.DTOs;
 
 /// <summary>
-///		The fields of one exercise shown in a catalog list.
+///		The fields of one exercise shown in the exercise list.
+///		It never carries the owner of a custom exercise.
 /// </summary>
 /// <param name="Id">
 ///		The identifier of the exercise.
@@ -21,10 +22,14 @@ namespace DMFitness.Application.Features.Exercises.DTOs;
 /// <param name="PrimaryMuscles">
 ///		The muscles the exercise mainly works, in their stored order.
 /// </param>
+/// <param name="IsCustom">
+///		True for a custom exercise a user owns, false for a catalog exercise.
+/// </param>
 public record ExerciseSummaryDto(
 	Guid Id,
 	string Name,
 	string Level,
 	string Category,
 	string? Equipment,
-	IReadOnlyList<string> PrimaryMuscles);
+	IReadOnlyList<string> PrimaryMuscles,
+	bool IsCustom);

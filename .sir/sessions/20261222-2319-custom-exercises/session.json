@@ -1,0 +1,49 @@
+{
+  "id": "20261222-2319-custom-exercises",
+  "name": "custom-exercises",
+  "scope": "standard",
+  "branchType": "feat",
+  "integration": "pr",
+  "brief": "Roadmap milestone 3 feature 2: a signed-in user creates, edits and deletes their own custom exercises with the catalog's fields, listed and searched alongside the seeded catalog and visible only to their owner. Exercise gains a nullable OwnerSubject (DM Auth sub) and UpdatedAt, with CreateCustom and Update applying a new ExercisePolicy over server vocabularies measured from the seed; one AddCustomExercises migration makes SourceId nullable and gives Name a case-insensitive collation, which also makes the name search case-insensitive in one place and backs a per-owner unique name index. The first CQRS commands add POST, PUT and DELETE /api/exercises (404 for anything not the caller's, 409 for a duplicate name, 400 ValidationProblem per field); the list gains a source filter and every exercise an isCustom flag. The client adds create and edit forms, a delete confirmation, a Custom marker and the source filter, accessible to WCAG 2.2 AA at 360 pixels, with Vitest and Playwright coverage. Two backlog rows fold in: the case-insensitive search and the DomainException integration test. README and roadmap are updated.",
+  "status": "WRAPPED",
+  "started": "2026-12-22T23:19:51Z",
+  "ended": "2026-12-23T19:59:20Z",
+  "parent": null,
+  "children": [],
+  "runs": [
+    {
+      "cc": "4f1843da-6b18-459a-8f44-806361c1b4f4",
+      "phase": "discuss",
+      "sir": "1.0.62",
+      "started": "2026-12-22T23:19:51Z",
+      "ended": "2026-12-22T23:23:05Z",
+      "outcome": "complete"
+    },
+    {
+      "cc": "c591084b-10bf-42d9-9c7c-7d17c897a115",
+      "phase": "spec",
+      "sir": "1.0.62",
+      "started": "2026-12-22T23:23:46Z",
+      "ended": "2026-12-23T00:04:02Z",
+      "outcome": "complete"
+    },
+    {
+      "cc": "d8a1ce46-632d-4748-8ad6-531f9ce109cb",
+      "phase": "implement",
+      "sir": "1.0.62",
+      "started": "2026-12-23T00:06:02Z",
+      "ended": "2026-12-23T01:36:02Z",
+      "outcome": "complete"
+    },
+    {
+      "cc": "25a11ba4-397a-4538-8093-daa6d5efa242",
+      "phase": "review",
+      "sir": "1.0.62",
+      "started": "2026-12-23T17:52:15Z",
+      "ended": "2026-12-23T19:59:20Z",
+      "outcome": "complete"
+    }
+  ],
+  "metrics": { "userInteractions": 3, "escalationsRaised": 1, "reviewRounds": 1 },
+  "pushed": true
+}
