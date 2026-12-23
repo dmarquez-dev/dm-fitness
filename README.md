@@ -83,6 +83,10 @@ The migration `RemoveExerciseAttributes` drops the `Level`, `Category`, `Force`,
 columns but does not restore their values: `Level` and `Category` come back as empty strings and
 the other three as `NULL`, and seeding does not fill them, because it never updates a row.
 
+The migration `AddUserSettings` adds the `UserSettings` table, which holds the weight unit of each
+user who has saved one. A user without a row reads as `kg`. Reverting the migration drops the table,
+and every saved unit with it.
+
 In production, each API deploy applies the migrations and the seed. See the
 [deployment runbook](docs/deployment.md).
 
@@ -215,8 +219,8 @@ set as above, and SQL Server with the database migrated (see Database):
 The exercise catalog, which needs SQL Server and sign-in as above:
 
 1. Migrate and seed the database with the commands under Database. On a new database they apply
-   `AddExerciseCatalog`, `AddDataProtectionKeys`, `AddCustomExercises` and
-   `RemoveExerciseAttributes`; on one already migrated they apply nothing.
+   `AddExerciseCatalog`, `AddDataProtectionKeys`, `AddCustomExercises`,
+   `RemoveExerciseAttributes` and `AddUserSettings`; on one already migrated they apply nothing.
 2. Run the API and the client as above.
 3. In the browser's developer tools, switch to a phone-width viewport (for example 390 pixels
    wide), open `http://localhost:5173` and sign in.
@@ -254,6 +258,15 @@ and a second browser profile to sign that user in:
 10. Back in the first profile, on the exercise's detail page, select **Delete**. The **Delete
     exercise** confirmation names the exercise. Select its **Delete**. The list opens; choose
     **Mine** in **Source**, and the exercise is no longer there.
+
+The weight unit, which needs SQL Server and sign-in as above:
+
+1. Migrate the database with the commands under Database, so that it has `AddUserSettings`.
+2. Run the API and the client as above.
+3. Sign in and open `http://localhost:5173/account`. For a user who has never saved a unit, the
+   **Weight unit** group shows **Kilograms (kg)** selected.
+4. Choose **Pounds (lb)** and reload the page. **Pounds (lb)** is still selected.
+5. Choose **Kilograms (kg)** and reload the page. **Kilograms (kg)** is selected.
 
 Readiness, which needs SQL Server:
 
