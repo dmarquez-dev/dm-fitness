@@ -81,8 +81,8 @@ const accountRoute = createRoute({
   component: GuardedAccountPage,
 })
 
-// The list's search, filters, source and page live in the URL (search, muscle, equipment, level,
-// category, source, page), so a filtered list can be linked to and is restored on Back.
+// The list's search, muscle filter, source and page live in the URL (search, muscle, source, page),
+// so a filtered list can be linked to and is restored on Back.
 const exercisesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/exercises',

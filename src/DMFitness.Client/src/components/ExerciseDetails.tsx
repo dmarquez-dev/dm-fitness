@@ -38,15 +38,6 @@ function HeadedList({ heading, items, ordered = false }: HeadedListProps) {
 }
 
 export function ExerciseDetails({ exercise, actions }: ExerciseDetailsProps) {
-  // Nullable fields are listed only when present, so a missing value is never shown as text.
-  const facts: { label: string; value: string | null }[] = [
-    { label: 'Level', value: exercise.level },
-    { label: 'Category', value: exercise.category },
-    { label: 'Equipment', value: exercise.equipment },
-    { label: 'Force', value: exercise.force },
-    { label: 'Mechanic', value: exercise.mechanic },
-  ]
-
   return (
     <>
       <h1 className="mb-4 text-2xl font-semibold wrap-anywhere">{exercise.name}</h1>
@@ -56,16 +47,6 @@ export function ExerciseDetails({ exercise, actions }: ExerciseDetailsProps) {
         </p>
       ) : null}
       {actions}
-      <dl className="flex flex-col gap-1">
-        {facts.map(({ label, value }) =>
-          value === null ? null : (
-            <div key={label} className="flex min-w-0 gap-2">
-              <dt className="font-medium text-slate-600">{label}</dt>
-              <dd className="min-w-0 wrap-anywhere">{value}</dd>
-            </div>
-          ),
-        )}
-      </dl>
       <HeadedList heading="Primary muscles" items={exercise.primaryMuscles} />
       {exercise.secondaryMuscles.length > 0 ? (
         <HeadedList heading="Secondary muscles" items={exercise.secondaryMuscles} />

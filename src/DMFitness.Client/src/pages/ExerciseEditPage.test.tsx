@@ -19,28 +19,18 @@ const mockExerciseApi = vi.mocked(exerciseApi)
 const myPress: Exercise = {
   id: '6f1c2a9e-1d2b-4c3a-9e8f-0a1b2c3d4e5f',
   name: 'My Band Press',
-  force: 'push',
-  level: 'intermediate',
-  mechanic: 'compound',
-  equipment: 'bands',
   primaryMuscles: ['chest', 'triceps'],
   secondaryMuscles: ['shoulders'],
   instructions: ['Anchor the band behind you.', 'Press forward.'],
-  category: 'strength',
   isCustom: true,
 }
 
 const curl: Exercise = {
   id: 'Barbell_Curl',
   name: 'Barbell Curl',
-  force: 'pull',
-  level: 'beginner',
-  mechanic: 'isolation',
-  equipment: 'barbell',
   primaryMuscles: ['biceps'],
   secondaryMuscles: ['forearms'],
   instructions: ['Stand up holding the bar.'],
-  category: 'strength',
   isCustom: false,
 }
 
@@ -71,11 +61,6 @@ describe('ExerciseEditPage', () => {
 
     const name = screen.getByRole('textbox', { name: 'Name' })
     expect(name).toHaveValue('My Band Press')
-    expect(screen.getByRole('combobox', { name: 'Level' })).toHaveValue('intermediate')
-    expect(screen.getByRole('combobox', { name: 'Category' })).toHaveValue('strength')
-    expect(screen.getByRole('combobox', { name: 'Force' })).toHaveValue('push')
-    expect(screen.getByRole('combobox', { name: 'Mechanic' })).toHaveValue('compound')
-    expect(screen.getByRole('combobox', { name: 'Equipment' })).toHaveValue('bands')
     expect(checkedMuscles('Primary muscles')).toEqual(['chest', 'triceps'])
     expect(checkedMuscles('Secondary muscles')).toEqual(['shoulders'])
     expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue(
@@ -90,28 +75,40 @@ describe('ExerciseEditPage', () => {
     expect(mockExerciseApi.update).toHaveBeenCalledTimes(1)
     expect(mockExerciseApi.update).toHaveBeenCalledWith(myPress.id, {
       name: 'Band Press',
-      force: 'push',
-      level: 'intermediate',
-      mechanic: 'compound',
-      equipment: 'bands',
       primaryMuscles: ['chest', 'triceps'],
       secondaryMuscles: ['shoulders'],
       instructions: ['Anchor the band behind you.', 'Press forward.'],
-      category: 'strength',
     })
   })
 
-  it('fills None for missing optional fields and links Cancel back to the detail page', async () => {
-    mockExerciseApi.get.mockResolvedValue({ ...myPress, force: null, mechanic: null, equipment: null })
+  it('sends exactly the four loaded values when the exercise is saved unchanged', async () => {
+    const user = userEvent.setup()
+    mockExerciseApi.get.mockResolvedValue(myPress)
+    mockExerciseApi.update.mockResolvedValue(myPress)
+
+    renderEdit()
+    await user.click(await screen.findByRole('button', { name: 'Save changes' }))
+
+    await waitFor(() => expect(mockExerciseApi.update).toHaveBeenCalledTimes(1))
+    const [id, body] = mockExerciseApi.update.mock.calls[0]
+    expect(id).toBe(myPress.id)
+    expect(body).toStrictEqual({
+      name: 'My Band Press',
+      primaryMuscles: ['chest', 'triceps'],
+      secondaryMuscles: ['shoulders'],
+      instructions: ['Anchor the band behind you.', 'Press forward.'],
+    })
+  })
+
+  it('fills no muscle and empty instructions for an exercise that has none, and links Cancel back to the detail page', async () => {
+    mockExerciseApi.get.mockResolvedValue({ ...myPress, primaryMuscles: [], secondaryMuscles: [], instructions: [] })
 
     renderEdit()
 
     await screen.findByRole('heading', { level: 1, name: 'Edit exercise' })
-    for (const name of ['Force', 'Mechanic', 'Equipment']) {
-      const select = screen.getByRole('combobox', { name })
-      expect(select).toHaveValue('')
-      expect(within(select).getByRole('option', { name: 'None', selected: true })).toBeInTheDocument()
-    }
+    expect(checkedMuscles('Primary muscles')).toEqual([])
+    expect(checkedMuscles('Secondary muscles')).toEqual([])
+    expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue('')
     expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', `/exercises/${myPress.id}`)
   })
 

@@ -2,15 +2,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
-import {
-  EXERCISE_CATEGORIES,
-  EXERCISE_EQUIPMENT,
-  EXERCISE_LEVELS,
-  EXERCISE_MUSCLES,
-  EXERCISE_SOURCES,
-  type ExerciseListParams,
-  type ExerciseSource,
-} from '../types/exercise'
+import { EXERCISE_MUSCLES, EXERCISE_SOURCES, type ExerciseListParams, type ExerciseSource } from '../types/exercise'
 import { exerciseListQueryOptions } from '../api/exerciseQueries'
 import { ExerciseFilterSelect } from '../components/ExerciseFilterSelect'
 import { ExerciseList } from '../components/ExerciseList'
@@ -22,15 +14,6 @@ const PAGE_SIZE = 20
 // The catalog's URL search params, named as the API's query parameters; an absent one means no filter
 // (and page 1). pageSize is fixed by the screen, so it never appears in the URL.
 export type ExercisesSearch = Omit<ExerciseListParams, 'pageSize'>
-
-type FilterKey = 'muscle' | 'equipment' | 'level' | 'category'
-
-const FILTERS: readonly { key: FilterKey; label: string; options: readonly string[] }[] = [
-  { key: 'muscle', label: 'Muscle', options: EXERCISE_MUSCLES },
-  { key: 'equipment', label: 'Equipment', options: EXERCISE_EQUIPMENT },
-  { key: 'level', label: 'Level', options: EXERCISE_LEVELS },
-  { key: 'category', label: 'Category', options: EXERCISE_CATEGORIES },
-]
 
 // The Source select's option text; All (no source) is its empty option.
 const SOURCE_LABELS: Record<ExerciseSource, string> = { catalog: 'Catalog', mine: 'Mine' }
@@ -52,8 +35,8 @@ function searchText(value: unknown): string | undefined {
   return trimmed === '' ? undefined : trimmed
 }
 
-function filterValue(value: unknown, options: readonly string[]): string | undefined {
-  return typeof value === 'string' && options.includes(value) ? value : undefined
+function muscleValue(value: unknown): string | undefined {
+  return EXERCISE_MUSCLES.find((muscle) => muscle === value)
 }
 
 function pageNumber(value: unknown): number | undefined {
@@ -61,17 +44,15 @@ function pageNumber(value: unknown): number | undefined {
   return typeof page === 'number' && Number.isInteger(page) && page > 1 ? page : undefined
 }
 
-// Keeps only well-formed params: trimmed non-empty text, filter and source values from their
-// vocabulary, and a whole page above 1. Anything else is dropped, which reads as no filter (for
-// source, All).
+// Keeps only well-formed params: trimmed non-empty text, muscle and source values from their
+// vocabulary, and a whole page above 1. Any other value, and any other key, is dropped, which reads
+// as no filter (for source, All).
 export function validateExercisesSearch(raw: Record<string, unknown>): ExercisesSearch {
   const search: ExercisesSearch = {}
   const text = searchText(raw.search)
   if (text !== undefined) search.search = text
-  for (const { key, options } of FILTERS) {
-    const value = filterValue(raw[key], options)
-    if (value !== undefined) search[key] = value
-  }
+  const muscle = muscleValue(raw.muscle)
+  if (muscle !== undefined) search.muscle = muscle
   const source = sourceValue(raw.source)
   if (source !== undefined) search.source = source
   const page = pageNumber(raw.page)
@@ -117,7 +98,7 @@ export function ExercisesPage() {
           initialText={search.search ?? ''}
           onSearch={(text) => apply({ ...search, search: text, page: undefined })}
         />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <ExerciseFilterSelect
             label="Source"
             options={EXERCISE_SOURCES}
@@ -126,15 +107,12 @@ export function ExercisesPage() {
             optionLabel={sourceLabel}
             onChange={(value) => apply({ ...search, source: sourceValue(value), page: undefined })}
           />
-          {FILTERS.map(({ key, label, options }) => (
-            <ExerciseFilterSelect
-              key={key}
-              label={label}
-              options={options}
-              value={search[key] ?? ''}
-              onChange={(value) => apply({ ...search, [key]: value, page: undefined })}
-            />
-          ))}
+          <ExerciseFilterSelect
+            label="Muscle"
+            options={EXERCISE_MUSCLES}
+            value={search.muscle ?? ''}
+            onChange={(value) => apply({ ...search, muscle: muscleValue(value), page: undefined })}
+          />
         </div>
       </div>
       {isPending ? (

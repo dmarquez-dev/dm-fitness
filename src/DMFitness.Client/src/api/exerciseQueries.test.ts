@@ -32,14 +32,9 @@ const emptyPage: ExercisePage = { items: [], page: 1, pageSize: 20, totalCount: 
 const exercise: Exercise = {
   id: 'Barbell_Curl',
   name: 'Barbell Curl',
-  force: 'pull',
-  level: 'beginner',
-  mechanic: 'isolation',
-  equipment: 'barbell',
   primaryMuscles: ['biceps'],
   secondaryMuscles: ['forearms'],
   instructions: ['Stand up.', 'Curl the bar.'],
-  category: 'strength',
   isCustom: false,
 }
 
