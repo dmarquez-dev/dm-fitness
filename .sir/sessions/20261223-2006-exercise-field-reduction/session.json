@@ -1,0 +1,49 @@
+{
+  "id": "20261223-2006-exercise-field-reduction",
+  "name": "exercise-field-reduction",
+  "scope": "standard",
+  "status": "WRAPPED",
+  "brief": "Reduce every exercise, catalog and custom, to name, instructions, primary muscles and secondary muscles. Remove Level, Category, Force, Mechanic and Equipment from the domain entity, policy and vocabulary, the EF model, the seed import (exercises.json stays unchanged), the application list filters, DTOs, commands and validators, the web request bodies and endpoint binding, and the client types, API module, list filters, detail page, form and router search. A new migration, RemoveExerciseAttributes, drops the five columns; its Down re-adds them without their values. The list keeps the search, muscle and source filters and ignores the retired ones instead of answering 400. Six tasks: backend, migration, integration tests, client, Playwright and README, with a human check of the list, a catalog exercise's page and the create form against a migrated local database.",
+  "integration": "pr",
+  "branchType": "refactor",
+  "started": "2026-12-23T20:06:07Z",
+  "ended": "2026-12-23T22:34:02Z",
+  "parent": null,
+  "children": [],
+  "runs": [
+    {
+      "phase": "discuss",
+      "cc": "8a6719f5-7781-450e-8798-1fd7c6f84a7e",
+      "sir": "1.0.62",
+      "started": "2026-12-23T20:06:07Z",
+      "ended": "2026-12-23T20:08:47Z",
+      "outcome": "complete"
+    },
+    {
+      "phase": "spec",
+      "cc": "4cb51239-819b-4a5b-bdc9-a7dc5fc0a82a",
+      "sir": "1.0.62",
+      "started": "2026-12-23T20:09:57Z",
+      "ended": "2026-12-23T20:58:43Z",
+      "outcome": "complete"
+    },
+    {
+      "phase": "implement",
+      "cc": "7ff1b9a9-d84d-4d00-be1e-ece440f75ae0",
+      "sir": "1.0.62",
+      "started": "2026-12-23T20:59:56Z",
+      "ended": "2026-12-23T22:13:15Z",
+      "outcome": "complete"
+    },
+    {
+      "phase": "review",
+      "cc": "1a8f218f-9208-4f6d-a62b-d8d1fe945979",
+      "sir": "1.0.62",
+      "started": "2026-12-23T22:17:06Z",
+      "ended": "2026-12-23T22:34:02Z",
+      "outcome": "complete"
+    }
+  ],
+  "metrics": { "userInteractions": 4, "escalationsRaised": 1, "reviewRounds": 0 },
+  "pushed": true
+}
