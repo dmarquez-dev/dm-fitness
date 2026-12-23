@@ -18,7 +18,7 @@ internal sealed class ExerciseReadRepository(
 	/// <summary>
 	///		Returns one page of the exercises the caller can see that match the source and every supplied criterion, ordered by name and then by id.
 	///		The source narrows the rows to the catalog and the caller's own, the catalog only, or the caller's own only; another user's rows are never read.
-	///		Search is a literal substring of the name that ignores letter case through the Name column's collation; muscle matches the primary muscles only; equipment, level and category match by equality.
+	///		Search is a literal substring of the name that ignores letter case through the Name column's collation; muscle matches the primary muscles only.
 	/// </summary>
 	/// <param name="criteria">
 	///		The caller's owner subject, the source, the normalised filters and the 1-based page and page size.
@@ -57,9 +57,6 @@ internal sealed class ExerciseReadRepository(
 				new ExerciseSummaryDto(
 					exercise.Id,
 					exercise.Name,
-					exercise.Level,
-					exercise.Category,
-					exercise.Equipment,
 					exercise.PrimaryMuscles,
 					exercise.OwnerSubject != null))
 			.ToListAsync(cancellationToken);
@@ -103,14 +100,9 @@ internal sealed class ExerciseReadRepository(
 				new ExerciseDto(
 					exercise.Id,
 					exercise.Name,
-					exercise.Force,
-					exercise.Level,
-					exercise.Mechanic,
-					exercise.Equipment,
 					exercise.PrimaryMuscles,
 					exercise.SecondaryMuscles,
 					exercise.Instructions,
-					exercise.Category,
 					exercise.OwnerSubject != null))
 			.Cast<ExerciseDto?>()
 			.FirstOrDefaultAsync(cancellationToken);
@@ -173,30 +165,6 @@ internal sealed class ExerciseReadRepository(
 
 			query = query.Where(exercise =>
 				exercise.PrimaryMuscles.Contains(muscle));
-		}
-
-		if (criteria.Equipment is not null)
-		{
-			var equipment = criteria.Equipment;
-
-			query = query.Where(exercise =>
-				exercise.Equipment == equipment);
-		}
-
-		if (criteria.Level is not null)
-		{
-			var level = criteria.Level;
-
-			query = query.Where(exercise =>
-				exercise.Level == level);
-		}
-
-		if (criteria.Category is not null)
-		{
-			var category = criteria.Category;
-
-			query = query.Where(exercise =>
-				exercise.Category == category);
 		}
 
 		return query;

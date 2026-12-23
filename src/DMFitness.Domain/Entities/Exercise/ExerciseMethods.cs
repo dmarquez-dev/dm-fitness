@@ -16,18 +16,6 @@ public sealed partial class Exercise
 	/// <param name="name">
 	///		The display name of the exercise, which is stored trimmed.
 	/// </param>
-	/// <param name="force">
-	///		The force the exercise applies, or null when none applies.
-	/// </param>
-	/// <param name="level">
-	///		The difficulty level of the exercise.
-	/// </param>
-	/// <param name="mechanic">
-	///		The mechanic of the exercise, or null when none applies.
-	/// </param>
-	/// <param name="equipment">
-	///		The equipment the exercise needs, or null when none applies.
-	/// </param>
 	/// <param name="primaryMuscles">
 	///		The muscles the exercise mainly works.
 	/// </param>
@@ -36,9 +24,6 @@ public sealed partial class Exercise
 	/// </param>
 	/// <param name="instructions">
 	///		The steps for performing the exercise, in order.
-	/// </param>
-	/// <param name="category">
-	///		The category of the exercise.
 	/// </param>
 	/// <returns>
 	///		The new custom exercise.
@@ -50,38 +35,23 @@ public sealed partial class Exercise
 	public static Exercise CreateCustom(
 		string ownerSubject,
 		string name,
-		string? force,
-		string level,
-		string? mechanic,
-		string? equipment,
 		IReadOnlyList<string> primaryMuscles,
 		IReadOnlyList<string> secondaryMuscles,
-		IReadOnlyList<string> instructions,
-		string category)
+		IReadOnlyList<string> instructions)
 	{
 		Require(ExercisePolicy.ValidateOwnerSubject(ownerSubject));
 
 		ValidateFields(
 			name,
-			force,
-			level,
-			mechanic,
-			equipment,
 			primaryMuscles,
 			secondaryMuscles,
-			instructions,
-			category);
+			instructions);
 
 		var exercise = new Exercise(
 			name.Trim(),
-			force,
-			level,
-			mechanic,
-			equipment,
 			primaryMuscles,
 			secondaryMuscles,
-			instructions,
-			category);
+			instructions);
 
 		exercise.OwnerSubject = ownerSubject;
 
@@ -96,18 +66,6 @@ public sealed partial class Exercise
 	/// <param name="name">
 	///		The new display name of the exercise, which is stored trimmed.
 	/// </param>
-	/// <param name="force">
-	///		The new force the exercise applies, or null when none applies.
-	/// </param>
-	/// <param name="level">
-	///		The new difficulty level of the exercise.
-	/// </param>
-	/// <param name="mechanic">
-	///		The new mechanic of the exercise, or null when none applies.
-	/// </param>
-	/// <param name="equipment">
-	///		The new equipment the exercise needs, or null when none applies.
-	/// </param>
 	/// <param name="primaryMuscles">
 	///		The new muscles the exercise mainly works.
 	/// </param>
@@ -117,9 +75,6 @@ public sealed partial class Exercise
 	/// <param name="instructions">
 	///		The new steps for performing the exercise, in order.
 	/// </param>
-	/// <param name="category">
-	///		The new category of the exercise.
-	/// </param>
 	/// <exception cref="DomainException">
 	///		Thrown when the exercise is a catalog exercise, which has no owner and cannot be edited.
 	///		Also thrown when a value breaks a rule of <see cref="ExercisePolicy"/>, carrying the first failing rule's error, which names the field.
@@ -127,14 +82,9 @@ public sealed partial class Exercise
 	/// </exception>
 	public void Update(
 		string name,
-		string? force,
-		string level,
-		string? mechanic,
-		string? equipment,
 		IReadOnlyList<string> primaryMuscles,
 		IReadOnlyList<string> secondaryMuscles,
-		IReadOnlyList<string> instructions,
-		string category)
+		IReadOnlyList<string> instructions)
 	{
 		if (OwnerSubject is null)
 		{
@@ -143,45 +93,25 @@ public sealed partial class Exercise
 
 		ValidateFields(
 			name,
-			force,
-			level,
-			mechanic,
-			equipment,
 			primaryMuscles,
 			secondaryMuscles,
-			instructions,
-			category);
+			instructions);
 
 		Name = name.Trim();
-		Force = force;
-		Level = level;
-		Mechanic = mechanic;
-		Equipment = equipment;
 		PrimaryMuscles = primaryMuscles;
 		SecondaryMuscles = secondaryMuscles;
 		Instructions = instructions;
-		Category = category;
 
 		Touch();
 	}
 
 	private static void ValidateFields(
 		string name,
-		string? force,
-		string level,
-		string? mechanic,
-		string? equipment,
 		IReadOnlyList<string> primaryMuscles,
 		IReadOnlyList<string> secondaryMuscles,
-		IReadOnlyList<string> instructions,
-		string category)
+		IReadOnlyList<string> instructions)
 	{
 		Require(ExercisePolicy.ValidateName(name));
-		Require(ExercisePolicy.ValidateLevel(level));
-		Require(ExercisePolicy.ValidateCategory(category));
-		Require(ExercisePolicy.ValidateForce(force));
-		Require(ExercisePolicy.ValidateMechanic(mechanic));
-		Require(ExercisePolicy.ValidateEquipment(equipment));
 
 		RequireList(
 			primaryMuscles,

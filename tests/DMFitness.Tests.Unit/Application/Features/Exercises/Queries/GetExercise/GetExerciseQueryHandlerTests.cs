@@ -83,14 +83,9 @@ public class GetExerciseQueryHandlerTests
 		var dto = new ExerciseDto(
 			id,
 			"Dumbbell Bicep Curl",
-			"pull",
-			"beginner",
-			"isolation",
-			"dumbbell",
 			["biceps"],
 			["forearms"],
 			["Stand up straight.", "Curl the weights."],
-			"strength",
 			false);
 
 		_repository

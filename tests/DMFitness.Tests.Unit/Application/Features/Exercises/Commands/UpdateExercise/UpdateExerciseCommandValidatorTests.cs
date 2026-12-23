@@ -29,10 +29,10 @@ public class UpdateExerciseCommandValidatorTests
 	}
 
 	[Fact]
-	public void Validate_WithOnlyNameLevelAndCategory_ReturnsNoFailures()
+	public void Validate_WithOnlyIdOwnerAndNameAndEveryListNull_ReturnsNoFailures()
 	{
 		// Arrange
-		var command = ToCommand(ExerciseInput.RequiredOnly);
+		var command = ToCommand(ExerciseInput.NameOnly);
 
 		// Act
 		var result = _validator.Validate(command);
@@ -75,15 +75,16 @@ public class UpdateExerciseCommandValidatorTests
 	}
 
 	[Fact]
-	public void Validate_WithAllNineFieldsInvalid_ReturnsAFailureForEachOfTheNine()
+	public void Validate_WithAllFourFieldsInvalid_ReturnsExactlyOneFailureForEachOfTheFour()
 	{
 		// Arrange
-		var command = ToCommand(ExerciseInput.AllNineInvalid);
+		var command = ToCommand(ExerciseInput.AllFourInvalid);
 
 		// Act
 		var result = _validator.Validate(command);
 
 		// Assert
+		result.Errors.Should().HaveCount(4);
 		result.Errors
 			.Select(failure =>
 				ExerciseInput.ContractKey(failure.PropertyName))
@@ -112,12 +113,7 @@ public class UpdateExerciseCommandValidatorTests
 			Id,
 			Owner,
 			input.Name,
-			input.Force,
-			input.Level,
-			input.Mechanic,
-			input.Equipment,
 			input.PrimaryMuscles,
 			input.SecondaryMuscles,
-			input.Instructions,
-			input.Category);
+			input.Instructions);
 }

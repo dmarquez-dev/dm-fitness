@@ -21,14 +21,9 @@ internal static class ExerciseMapping
 		new(
 			exercise.Id,
 			exercise.Name,
-			exercise.Force,
-			exercise.Level,
-			exercise.Mechanic,
-			exercise.Equipment,
 			exercise.PrimaryMuscles,
 			exercise.SecondaryMuscles,
 			exercise.Instructions,
-			exercise.Category,
 			exercise.OwnerSubject is not null);
 
 	/// <summary>

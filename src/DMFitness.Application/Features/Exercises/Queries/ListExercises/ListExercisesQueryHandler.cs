@@ -32,9 +32,6 @@ public sealed class ListExercisesQueryHandler(
 			query.OwnerSubject,
 			Normalise(query.Search),
 			Normalise(query.Muscle),
-			Normalise(query.Equipment),
-			Normalise(query.Level),
-			Normalise(query.Category),
 			query.Source,
 			query.Page,
 			query.PageSize);
