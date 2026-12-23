@@ -78,6 +78,11 @@ never updates or deletes a row, so running the command again applies nothing and
 migration `AddDataProtectionKeys` is needed before sign-in works: the keys that protect the session
 cookie are stored in the database, and without their table sign-in fails.
 
+The migration `RemoveExerciseAttributes` drops the `Level`, `Category`, `Force`, `Mechanic` and
+`Equipment` columns from `dbo.Exercises`, and their values with them. Reverting it re-adds the five
+columns but does not restore their values: `Level` and `Category` come back as empty strings and
+the other three as `NULL`, and seeding does not fill them, because it never updates a row.
+
 In production, each API deploy applies the migrations and the seed. See the
 [deployment runbook](docs/deployment.md).
 
@@ -210,8 +215,8 @@ set as above, and SQL Server with the database migrated (see Database):
 The exercise catalog, which needs SQL Server and sign-in as above:
 
 1. Migrate and seed the database with the commands under Database. On a new database they apply
-   `AddExerciseCatalog`, `AddDataProtectionKeys` and `AddCustomExercises`; on one already migrated
-   they apply nothing.
+   `AddExerciseCatalog`, `AddDataProtectionKeys`, `AddCustomExercises` and
+   `RemoveExerciseAttributes`; on one already migrated they apply nothing.
 2. Run the API and the client as above.
 3. In the browser's developer tools, switch to a phone-width viewport (for example 390 pixels
    wide), open `http://localhost:5173` and sign in.
@@ -219,21 +224,21 @@ The exercise catalog, which needs SQL Server and sign-in as above:
    count that reads `876 exercises`.
 5. Type a word such as `curl` in **Search exercises** and select **Search**. The list and the
    count narrow to matching exercises.
-6. Choose a value in one of the **Muscle**, **Equipment**, **Level** or **Category** filters. The
-   list and the count narrow again.
-7. Select an exercise. Its detail page opens and shows its **Primary muscles** and, where
-   the exercise has them, its **Instructions**.
+6. Choose a value in the **Muscle** filter. The list and the count narrow again.
+7. Select an exercise. Its detail page opens and shows its **Primary muscles** and, where the
+   exercise has them, its **Secondary muscles** and **Instructions**.
 
 Custom exercises, which need SQL Server and sign-in as above, a second user in your local DM Auth,
 and a second browser profile to sign that user in:
 
-1. Migrate the database with the commands under Database, so that it has `AddCustomExercises`.
+1. Migrate the database with the commands under Database, so that it has
+   `RemoveExerciseAttributes`.
 2. Run the API and the client as above.
 3. In the browser's developer tools, switch to a 360-pixel-wide viewport, open
    `http://localhost:5173`, sign in and select **Exercises** in the header.
-4. Select **New exercise**. In the **New exercise** form, enter a **Name** such as
-   `My Test Row`, choose a **Level** and a **Category**, and select **Create exercise**. The
-   exercise's detail page opens and shows **Custom**, an **Edit** link and a **Delete** button.
+4. Select **New exercise**. In the **New exercise** form, enter only a **Name**, such as
+   `My Test Row`, and select **Create exercise**. The exercise's detail page opens and shows
+   **Custom**, an **Edit** link and a **Delete** button.
 5. Select **Exercises** in the header and choose **Mine** in **Source**. The list shows the new
    exercise, marked **Custom**.
 6. Choose **All** in **Source**, type the name in a different case, such as `my test row`, in
