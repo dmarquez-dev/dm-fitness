@@ -60,7 +60,13 @@ namespace DMFitness.Infrastructure.Persistence.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("nvarchar(100)")
+                        .UseCollation("Latin1_General_100_CI_AS_SC");
+
+                    b.Property<string>("OwnerSubject")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .UseCollation("Latin1_General_100_BIN2");
 
                     b.PrimitiveCollection<string>("PrimaryMuscles")
                         .IsRequired()
@@ -71,9 +77,11 @@ namespace DMFitness.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("SourceId")
-                        .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.HasKey("Id")
                         .HasName("PK_Exercises");
@@ -81,9 +89,17 @@ namespace DMFitness.Infrastructure.Persistence.Migrations
                     b.HasIndex("Name")
                         .HasDatabaseName("IX_Exercises_Name");
 
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("Name"), new[] { "OwnerSubject" });
+
                     b.HasIndex("SourceId")
                         .IsUnique()
-                        .HasDatabaseName("IX_Exercises_SourceId");
+                        .HasDatabaseName("IX_Exercises_SourceId")
+                        .HasFilter("[SourceId] IS NOT NULL");
+
+                    b.HasIndex("OwnerSubject", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Exercises_OwnerSubject_Name")
+                        .HasFilter("[OwnerSubject] IS NOT NULL");
 
                     b.ToTable("Exercises", (string)null);
                 });

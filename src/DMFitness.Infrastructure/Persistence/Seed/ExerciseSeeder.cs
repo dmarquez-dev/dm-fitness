@@ -8,6 +8,7 @@ namespace DMFitness.Infrastructure.Persistence.Seed;
 /// <summary>
 ///		Seeds the exercise catalog from the embedded free-exercise-db file.
 ///		A run inserts an exercise for every seed record whose id is not already a source identifier in the table, and never updates or deletes a row.
+///		Custom exercises have no source identifier, so a run neither reads nor touches them.
 ///		The synchronous and asynchronous entry points share the same logic and differ only in how they query and save.
 /// </summary>
 internal static class ExerciseSeeder
@@ -33,8 +34,10 @@ internal static class ExerciseSeeder
 		var existingSourceIds = context
 			.Set<Exercise>()
 			.AsNoTracking()
+			.Where(exercise =>
+				exercise.SourceId != null)
 			.Select(exercise =>
-				exercise.SourceId)
+				exercise.SourceId!)
 			.ToHashSet(StringComparer.Ordinal);
 
 		var missing = CreateMissing(
@@ -71,8 +74,10 @@ internal static class ExerciseSeeder
 		var existingSourceIds = await context
 			.Set<Exercise>()
 			.AsNoTracking()
+			.Where(exercise =>
+				exercise.SourceId != null)
 			.Select(exercise =>
-				exercise.SourceId)
+				exercise.SourceId!)
 			.ToHashSetAsync(
 				StringComparer.Ordinal,
 				cancellationToken);

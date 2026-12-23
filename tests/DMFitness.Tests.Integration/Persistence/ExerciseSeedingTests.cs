@@ -68,21 +68,64 @@ public class ExerciseSeedingTests
 	}
 
 	[Fact]
+	public async Task MigrateAsync_OnEmptyDatabase_LeavesEveryRowWithoutOwnerAndUpdateTime()
+	{
+		// Act
+		await MigrateAsync();
+
+		// Assert
+		var stored = await ReadStoredAsync();
+
+		stored.Should().HaveCount(CatalogSize);
+		stored.Should().OnlyContain(row =>
+			row.OwnerSubject == null
+			&& row.UpdatedAt == null);
+	}
+
+	[Fact]
 	public async Task MigrateAsync_RunASecondTime_InsertsNothingAndLeavesEveryRowUnchanged()
 	{
 		// Arrange
 		await MigrateAsync();
 
 		var before = await ReadRowsAsync();
+		var storedBefore = await ReadStoredAsync();
 
 		// Act
 		await MigrateAsync();
 
 		// Assert
 		var after = await ReadRowsAsync();
+		var storedAfter = await ReadStoredAsync();
 
 		after.Should().HaveCount(CatalogSize);
 		IdentityBySourceId(after).Should().BeEquivalentTo(IdentityBySourceId(before));
+		storedAfter.Should().Equal(storedBefore);
+	}
+
+	[Fact]
+	public async Task MigrateAsync_RunAgainWithACustomRow_InsertsNothingAndLeavesEveryRowUnchanged()
+	{
+		// Arrange
+		await MigrateAsync();
+
+		await ExerciseTable.InsertAsync(
+			Database.ConnectionString,
+			null,
+			Guid.NewGuid().ToString(),
+			"Cable Fly",
+			TestContext.Current.CancellationToken);
+
+		var before = await ReadStoredAsync();
+
+		// Act
+		await MigrateAsync();
+
+		// Assert
+		var after = await ReadStoredAsync();
+
+		after.Should().HaveCount(CatalogSize + 1);
+		after.Should().Equal(before);
 	}
 
 	[Fact]
@@ -171,6 +214,11 @@ public class ExerciseSeedingTests
 
 	private Task<IReadOnlyList<ExerciseRow>> ReadRowsAsync() =>
 		ExerciseTable.ReadAllAsync(
+			Database.ConnectionString,
+			TestContext.Current.CancellationToken);
+
+	private Task<IReadOnlyList<StoredExercise>> ReadStoredAsync() =>
+		ExerciseTable.ReadStoredAsync(
 			Database.ConnectionString,
 			TestContext.Current.CancellationToken);
 
