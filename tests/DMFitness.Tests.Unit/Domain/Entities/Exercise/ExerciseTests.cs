@@ -1,3 +1,4 @@
+using DMFitness.Domain.Entities;
 using DMFitness.Domain.Exceptions;
 using ExerciseEntity = DMFitness.Domain.Entities.Exercise.Exercise;
 
@@ -63,6 +64,52 @@ public class ExerciseTests
 		exercise.Force.Should().Be("pull");
 		exercise.Mechanic.Should().Be("isolation");
 		exercise.Equipment.Should().Be("dumbbell");
+	}
+
+	[Fact]
+	public void Constructor_WithValidArguments_CreatesCatalogExerciseWithoutOwner()
+	{
+		// Arrange
+		// Act
+		var exercise = new ExerciseEntity(
+			"3_4_Sit-Up",
+			"3/4 Sit-Up",
+			null,
+			"beginner",
+			null,
+			null,
+			["abdominals"],
+			[],
+			["Lie on your back."],
+			"strength");
+
+		// Assert
+		exercise.OwnerSubject.Should().BeNull();
+		exercise.Should().BeAssignableTo<AuditableEntity>();
+		exercise.UpdatedAt.Should().BeNull();
+	}
+
+	[Fact]
+	public void Constructor_WithBlankInstructionStep_StoresItWithoutApplyingExercisePolicy()
+	{
+		// Arrange
+		IReadOnlyList<string> instructions = ["Lie on your back.", "", "Lower slowly."];
+
+		// Act
+		var exercise = new ExerciseEntity(
+			"3_4_Sit-Up",
+			"3/4 Sit-Up",
+			null,
+			"beginner",
+			null,
+			null,
+			["abdominals"],
+			[],
+			instructions,
+			"strength");
+
+		// Assert
+		exercise.Instructions.Should().Equal("Lie on your back.", "", "Lower slowly.");
 	}
 
 	[Theory]

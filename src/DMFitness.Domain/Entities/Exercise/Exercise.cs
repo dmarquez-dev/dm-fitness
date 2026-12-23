@@ -1,16 +1,19 @@
 using DMFitness.Domain.Exceptions;
+using DMFitness.Domain.Policies;
 
 namespace DMFitness.Domain.Entities.Exercise;
 
 /// <summary>
-///		Represents one exercise of the shared exercise catalog.
-///		Catalog rows are seeded once and never change, so the entity has no domain methods.
+///		Represents one exercise, either of the shared exercise catalog or a custom exercise one user owns.
+///		Catalog exercises are seeded once and never change; a custom exercise is created and edited through its domain methods.
+///		An exercise is custom exactly when <see cref="OwnerSubject"/> is not null.
 /// </summary>
 public sealed partial class Exercise
-	: Entity
+	: AuditableEntity
 {
 	/// <summary>
-	///		Initializes a new instance of <see cref="Exercise"/> and stores every value as given, without trimming or case folding.
+	///		Initializes a new catalog exercise and stores every value as given, without trimming or case folding.
+	///		It leaves <see cref="OwnerSubject"/> null and applies none of the rules of <see cref="ExercisePolicy"/>, because the catalog data is accepted as published.
 	///		The identifier is left empty for the persistence layer to generate.
 	/// </summary>
 	/// <param name="sourceId">
@@ -120,11 +123,42 @@ public sealed partial class Exercise
 		}
 	}
 
+	// Assigns the fields a catalog exercise and a custom exercise share, applying no rule.
+	// CreateCustom calls it after validating, and it is the constructor EF Core binds when it
+	// materializes a row, so a custom row's null SourceId never reaches the catalog constructor's checks.
+	private Exercise(
+		string name,
+		string? force,
+		string level,
+		string? mechanic,
+		string? equipment,
+		IReadOnlyList<string> primaryMuscles,
+		IReadOnlyList<string> secondaryMuscles,
+		IReadOnlyList<string> instructions,
+		string category)
+	{
+		Name = name;
+		Force = force;
+		Level = level;
+		Mechanic = mechanic;
+		Equipment = equipment;
+		PrimaryMuscles = primaryMuscles;
+		SecondaryMuscles = secondaryMuscles;
+		Instructions = instructions;
+		Category = category;
+	}
+
 	/// <summary>
-	///		Gets the slug that identifies the exercise in the free-exercise-db data set, for example "3_4_Sit-Up".
+	///		Gets the slug that identifies a catalog exercise in the free-exercise-db data set, for example "3_4_Sit-Up", or null for a custom exercise.
 	///		It is unique across the catalog.
 	/// </summary>
-	public string SourceId { get; private set; }
+	public string? SourceId { get; private set; }
+
+	/// <summary>
+	///		Gets the DM Auth subject identifier ("sub") of the user who owns a custom exercise, or null for a catalog exercise.
+	///		An exercise is custom exactly when it is not null.
+	/// </summary>
+	public string? OwnerSubject { get; private set; }
 
 	/// <summary>
 	///		Gets the display name of the exercise.
