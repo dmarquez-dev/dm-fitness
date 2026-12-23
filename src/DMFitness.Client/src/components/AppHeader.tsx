@@ -7,6 +7,9 @@ import { useAuth } from '../auth/useAuth'
 const buttonClassName =
   'min-h-6 min-w-6 shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700'
 
+const navLinkClassName =
+  'text-sm font-medium text-blue-800 underline hover:text-blue-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700'
+
 function displayName(user: CurrentUser): string {
   return user.name ?? user.email ?? user.sub
 }
@@ -32,12 +35,12 @@ export function AppHeader() {
       <div className="mx-auto flex max-w-xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
         <p className="text-base font-semibold">DM Fitness</p>
         {status === 'signedIn' ? (
-          <nav aria-label="Main">
-            <Link
-              to="/exercises"
-              className="text-sm font-medium text-blue-800 underline hover:text-blue-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-            >
+          <nav aria-label="Main" className="flex flex-wrap gap-x-4 gap-y-2">
+            <Link to="/exercises" className={navLinkClassName}>
               Exercises
+            </Link>
+            <Link to="/account" className={navLinkClassName}>
+              Account
             </Link>
           </nav>
         ) : null}
