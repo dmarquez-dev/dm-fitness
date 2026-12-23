@@ -1,0 +1,288 @@
+# frozen: 20261222-2319-custom-exercises, Gate 2
+#
+# The exercise endpoints of the DM Fitness API after this session. Implemented by T3; consumed by
+# T4 (integration tests), T5 (client API functions) and, through T5, T6 and T7.
+# Declarations only. Every path is behind the default-deny fallback policy (a signed-in user), and
+# every POST, PUT and DELETE also passes CsrfHeaderMiddleware first.
+#
+# Order of checks, which decides the status when a request breaks more than one rule:
+#   POST:   X-Requested-With (400) -> session (401) -> body validation (400) -> owner name conflict (409) -> 201
+#   PUT:    X-Requested-With (400) -> session (401) -> id is a GUID, else 404 -> body validation (400)
+#           -> the caller owns a custom exercise with that id, else 404 -> owner name conflict (409) -> 200
+#   DELETE: X-Requested-With (400) -> session (401) -> id is a GUID, else 404
+#           -> the caller owns a custom exercise with that id, else 404 -> 204
+#   GET {id}: session (401) -> id is a GUID, else 404 -> catalog exercise or the caller's own, else 404 -> 200
+# "Not found" never distinguishes a missing id, a malformed id, a catalog exercise (for PUT and
+# DELETE) or another user's custom exercise: the body is the same 404 ProblemDetails, and 403 is
+# never answered by these endpoints.
+# A request that answers anything but 2xx writes nothing.
+# The owner of a custom exercise is the signed-in user's DM Auth "sub"; no request or response body
+# carries it.
+openapi: 3.1.0
+info:
+  title: DM Fitness exercises
+  version: "0.1"
+paths:
+  /api/exercises:
+    get:
+      operationId: listExercises
+      tags: [Exercises]
+      summary: One page of the exercise catalog, filtered and ordered by name.
+      description: >-
+        Returns catalog exercises and the caller's own custom exercises, never another user's,
+        ordered by name and then id. Name search is a literal substring match that ignores letter
+        case (and keeps accents) through the Name column's collation, for every script.
+      parameters:
+        - { name: search, in: query, required: false, schema: { type: string, maxLength: 100 } }
+        - { name: muscle, in: query, required: false, schema: { type: string } }
+        - { name: equipment, in: query, required: false, schema: { type: string } }
+        - { name: level, in: query, required: false, schema: { type: string } }
+        - { name: category, in: query, required: false, schema: { type: string } }
+        - name: source
+          in: query
+          required: false
+          description: >-
+            Absent: catalog and the caller's own. "catalog": catalog exercises only. "mine": the
+            caller's own custom exercises only. Matched exactly (lowercase, ordinal); any other
+            value, the empty string and a different letter case included, answers 400 with an
+            errors key "source".
+          schema: { type: string, enum: [catalog, mine] }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 10000, default: 1 } }
+        - { name: pageSize, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200":
+          description: The page.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ExercisePage" } } }
+        "400":
+          description: One or more parameters are invalid; errors keys are among page, pageSize, search, source.
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ValidationProblem" } } }
+        "401":
+          description: No signed-in user.
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ProblemDetails" } } }
+    post:
+      operationId: createExercise
+      tags: [Exercises]
+      summary: Creates a custom exercise owned by the signed-in user.
+      parameters:
+        - $ref: "#/components/parameters/XRequestedWith"
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ExerciseInput" } } }
+      responses:
+        "201":
+          description: >-
+            Created. The body is the exercise exactly as GET /api/exercises/{id} returns it, with
+            isCustom true and name trimmed.
+          headers:
+            Location:
+              description: The path /api/exercises/{id} of the new exercise.
+              schema: { type: string }
+          content: { application/json: { schema: { $ref: "#/components/schemas/Exercise" } } }
+        "400":
+          description: >-
+            The body breaks one or more field rules (ValidationProblem naming every failing field),
+            or X-Requested-With is missing or wrong (plain ProblemDetails from CsrfHeaderMiddleware).
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ValidationProblem"
+                  - $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: No signed-in user.
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ProblemDetails" } } }
+        "409":
+          description: >-
+            The caller already owns a custom exercise whose name equals the trimmed name ignoring
+            letter case. A catalog exercise's name or another user's custom exercise's name never
+            conflicts.
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ConflictProblem" } } }
+  /api/exercises/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Bound as text; a value that is not a GUID answers 404, never 400.
+        schema: { type: string }
+    get:
+      operationId: getExercise
+      tags: [Exercises]
+      summary: The full detail of one exercise.
+      responses:
+        "200":
+          description: A catalog exercise, or one of the caller's own custom exercises.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Exercise" } } }
+        "401":
+          description: No signed-in user.
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ProblemDetails" } } }
+        "404":
+          description: Missing, malformed, or another user's custom exercise.
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/NotFoundProblem" } } }
+    put:
+      operationId: updateExercise
+      tags: [Exercises]
+      summary: Replaces every field of one of the signed-in user's custom exercises.
+      description: >-
+        Full replacement: an optional field absent or null in the body is cleared (null, or an
+        empty list). The owner, id and creation time never change. Keeping the exercise's own name,
+        or changing only its letter case, is not a conflict.
+      parameters:
+        - $ref: "#/components/parameters/XRequestedWith"
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ExerciseInput" } } }
+      responses:
+        "200":
+          description: The updated exercise, exactly as GET /api/exercises/{id} now returns it.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Exercise" } } }
+        "400":
+          description: As for POST.
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ValidationProblem"
+                  - $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: No signed-in user.
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ProblemDetails" } } }
+        "404":
+          description: Missing, malformed, a catalog exercise, or another user's custom exercise.
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/NotFoundProblem" } } }
+        "409":
+          description: Another of the caller's custom exercises has the trimmed name, ignoring letter case.
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ConflictProblem" } } }
+    delete:
+      operationId: deleteExercise
+      tags: [Exercises]
+      summary: Deletes one of the signed-in user's custom exercises.
+      description: A hard delete; a later GET of the id answers 404.
+      parameters:
+        - $ref: "#/components/parameters/XRequestedWith"
+      responses:
+        "204":
+          description: Deleted. No body.
+        "400":
+          description: X-Requested-With is missing or wrong.
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ProblemDetails" } } }
+        "401":
+          description: No signed-in user.
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ProblemDetails" } } }
+        "404":
+          description: Missing, malformed, a catalog exercise, or another user's custom exercise.
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/NotFoundProblem" } } }
+components:
+  parameters:
+    XRequestedWith:
+      name: X-Requested-With
+      in: header
+      required: true
+      description: Exactly one value, XMLHttpRequest, compared ordinally. Enforced by CsrfHeaderMiddleware before authentication.
+      schema: { type: string, const: XMLHttpRequest }
+  schemas:
+    Level: { type: string, enum: [beginner, intermediate, expert] }
+    Category: { type: string, enum: [cardio, olympic weightlifting, plyometrics, powerlifting, strength, stretching, strongman] }
+    Force: { type: string, enum: [pull, push, static] }
+    Mechanic: { type: string, enum: [compound, isolation] }
+    Equipment:
+      type: string
+      enum: [bands, barbell, body only, cable, dumbbell, e-z curl bar, exercise ball, foam roll, kettlebells, machine, medicine ball, other]
+    Muscle:
+      type: string
+      enum: [abdominals, abductors, adductors, biceps, calves, chest, forearms, glutes, hamstrings, lats, lower back, middle back, neck, quadriceps, shoulders, traps, triceps]
+    ExerciseInput:
+      description: >-
+        The body of POST and PUT. Unknown properties (id, isCustom, an owner) are ignored.
+        Enumerated values match their vocabulary exactly (lowercase, ordinal); the empty string is
+        not a vocabulary value. A null or absent list is the empty list. The same muscle may
+        appear in both primaryMuscles and secondaryMuscles, but not twice in one list.
+      type: object
+      properties:
+        name: { type: [string, "null"], description: "Required. 1 to 100 characters after trimming; stored trimmed." }
+        force: { oneOf: [{ $ref: "#/components/schemas/Force" }, { type: "null" }] }
+        level: { oneOf: [{ $ref: "#/components/schemas/Level" }, { type: "null" }], description: Required. }
+        mechanic: { oneOf: [{ $ref: "#/components/schemas/Mechanic" }, { type: "null" }] }
+        equipment: { oneOf: [{ $ref: "#/components/schemas/Equipment" }, { type: "null" }] }
+        primaryMuscles: { type: [array, "null"], items: { $ref: "#/components/schemas/Muscle" }, uniqueItems: true }
+        secondaryMuscles: { type: [array, "null"], items: { $ref: "#/components/schemas/Muscle" }, uniqueItems: true }
+        instructions:
+          type: [array, "null"]
+          maxItems: 30
+          description: Each step is not blank (not empty and not only whitespace) and at most 1000 characters as sent; steps are stored as sent.
+          items: { type: string, minLength: 1, maxLength: 1000 }
+        category: { oneOf: [{ $ref: "#/components/schemas/Category" }, { type: "null" }], description: Required. }
+    ExerciseSummary:
+      type: object
+      required: [id, name, level, category, equipment, primaryMuscles, isCustom]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        level: { type: string }
+        category: { type: string }
+        equipment: { type: [string, "null"] }
+        primaryMuscles: { type: array, items: { type: string } }
+        isCustom: { type: boolean, description: "true for a custom exercise, false for a catalog one." }
+    ExercisePage:
+      type: object
+      required: [items, page, pageSize, totalCount]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ExerciseSummary" } }
+        page: { type: integer }
+        pageSize: { type: integer }
+        totalCount: { type: integer }
+    Exercise:
+      type: object
+      required: [id, name, force, level, mechanic, equipment, primaryMuscles, secondaryMuscles, instructions, category, isCustom]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        force: { type: [string, "null"] }
+        level: { type: string }
+        mechanic: { type: [string, "null"] }
+        equipment: { type: [string, "null"] }
+        primaryMuscles: { type: array, items: { type: string } }
+        secondaryMuscles: { type: array, items: { type: string } }
+        instructions: { type: array, items: { type: string } }
+        category: { type: string }
+        isCustom: { type: boolean, description: "true for a custom exercise, false for a catalog one." }
+    ProblemDetails:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        traceId: { type: string }
+    NotFoundProblem:
+      description: The body every 404 of these endpoints answers.
+      allOf:
+        - $ref: "#/components/schemas/ProblemDetails"
+        - type: object
+          properties:
+            status: { const: 404 }
+            detail: { const: Exercise not found. }
+    ConflictProblem:
+      allOf:
+        - $ref: "#/components/schemas/ProblemDetails"
+        - type: object
+          properties:
+            status: { const: 409 }
+            detail: { const: You already have a custom exercise with this name. }
+    ValidationProblem:
+      description: >-
+        ASP.NET Core's HttpValidationProblemDetails, as TypedResults.ValidationProblem writes it.
+        Every failing field is a key, all reported in one response. For a body, the keys are the
+        camelCase top-level ExerciseInput property names (name, force, level, mechanic, equipment,
+        primaryMuscles, secondaryMuscles, instructions, category): a failure on one list element is
+        reported under its list's key, never as "instructions[2]" or "Instructions". A missing or
+        null name, level or category is reported under its key. For the list query, the keys are
+        page, pageSize, search and source.
+      allOf:
+        - $ref: "#/components/schemas/ProblemDetails"
+        - type: object
+          required: [errors]
+          properties:
+            status: { const: 400 }
+            errors:
+              type: object
+              additionalProperties: { type: array, minItems: 1, items: { type: string } }
