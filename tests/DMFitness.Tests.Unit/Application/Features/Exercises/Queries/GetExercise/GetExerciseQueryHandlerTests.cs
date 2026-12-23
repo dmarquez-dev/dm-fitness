@@ -6,6 +6,8 @@ namespace DMFitness.Tests.Unit.Application.Features.Exercises.Queries.GetExercis
 
 public class GetExerciseQueryHandlerTests
 {
+	private const string Owner = "6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f";
+
 	private readonly IExerciseReadRepository _repository;
 	private readonly GetExerciseQueryHandler _handler;
 
@@ -25,12 +27,15 @@ public class GetExerciseQueryHandlerTests
 		_repository
 			.GetByIdAsync(
 				Arg.Any<Guid>(),
+				Arg.Any<string>(),
 				Arg.Any<CancellationToken>())
 			.Returns((ExerciseDto?)null);
 
 		// Act
 		var result = await _handler.HandleAsync(
-			new GetExerciseQuery(id),
+			new GetExerciseQuery(
+				id,
+				Owner),
 			CancellationToken.None);
 
 		// Assert
@@ -40,6 +45,32 @@ public class GetExerciseQueryHandlerTests
 			.Received(1)
 			.GetByIdAsync(
 				id,
+				Owner,
+				Arg.Any<CancellationToken>());
+	}
+
+	[Fact]
+	public async Task HandleAsync_WithOwner_PassesIdAndOwnerToRepositoryUnchanged()
+	{
+		// Arrange
+		var id = new Guid("2c4e6a8b-1d3f-4a5c-9e7b-0f2d4c6a8e1b");
+
+		// Surrounding spaces and mixed case would not survive a trim or a case fold.
+		const string owner = " MixedCase-Subject ";
+
+		// Act
+		await _handler.HandleAsync(
+			new GetExerciseQuery(
+				id,
+				owner),
+			CancellationToken.None);
+
+		// Assert
+		await _repository
+			.Received(1)
+			.GetByIdAsync(
+				id,
+				owner,
 				Arg.Any<CancellationToken>());
 	}
 
@@ -59,17 +90,21 @@ public class GetExerciseQueryHandlerTests
 			["biceps"],
 			["forearms"],
 			["Stand up straight.", "Curl the weights."],
-			"strength");
+			"strength",
+			false);
 
 		_repository
 			.GetByIdAsync(
 				id,
+				Owner,
 				Arg.Any<CancellationToken>())
 			.Returns(dto);
 
 		// Act
 		var result = await _handler.HandleAsync(
-			new GetExerciseQuery(id),
+			new GetExerciseQuery(
+				id,
+				Owner),
 			CancellationToken.None);
 
 		// Assert

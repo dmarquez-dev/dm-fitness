@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace DMFitness.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-///		Reads the exercise catalog from SQL Server with untracked queries that filter, order, page and project in the database.
+///		Reads the exercises one caller can see, the catalog and the caller's own custom exercises, from SQL Server with untracked queries that filter, order, page and project in the database.
 /// </summary>
 /// <param name="dbContext">
 ///		The database context to query.
@@ -16,11 +16,12 @@ internal sealed class ExerciseReadRepository(
 		: IExerciseReadRepository
 {
 	/// <summary>
-	///		Returns one page of the exercises matching every supplied criterion, ordered by name and then by id.
-	///		Search is a literal, case-insensitive substring of the name; muscle matches the primary muscles only; equipment, level and category match by equality.
+	///		Returns one page of the exercises the caller can see that match the source and every supplied criterion, ordered by name and then by id.
+	///		The source narrows the rows to the catalog and the caller's own, the catalog only, or the caller's own only; another user's rows are never read.
+	///		Search is a literal substring of the name that ignores letter case through the Name column's collation; muscle matches the primary muscles only; equipment, level and category match by equality.
 	/// </summary>
 	/// <param name="criteria">
-	///		The normalised filters and the 1-based page and page size.
+	///		The caller's owner subject, the source, the normalised filters and the 1-based page and page size.
 	/// </param>
 	/// <param name="cancellationToken">
 	///		Token used to cancel the operation.
@@ -34,8 +35,13 @@ internal sealed class ExerciseReadRepository(
 	{
 		ArgumentNullException.ThrowIfNull(criteria);
 
-		var query = Filter(
+		var visible = Visible(
 			dbContext.Exercises.AsNoTracking(),
+			criteria.OwnerSubject,
+			criteria.Source);
+
+		var query = Filter(
+			visible,
 			criteria);
 
 		var totalCount = await query.CountAsync(cancellationToken);
@@ -54,7 +60,8 @@ internal sealed class ExerciseReadRepository(
 					exercise.Level,
 					exercise.Category,
 					exercise.Equipment,
-					exercise.PrimaryMuscles))
+					exercise.PrimaryMuscles,
+					exercise.OwnerSubject != null))
 			.ToListAsync(cancellationToken);
 
 		return new ExercisePageDto(
@@ -65,10 +72,13 @@ internal sealed class ExerciseReadRepository(
 	}
 
 	/// <summary>
-	///		Returns the full detail of the exercise with the given id, or null when no exercise has it.
+	///		Returns the full detail of the catalog exercise or the caller's own custom exercise with the given id, or null when the caller can see none with it.
 	/// </summary>
 	/// <param name="id">
 	///		The exercise's identifier.
+	/// </param>
+	/// <param name="ownerSubject">
+	///		The DM Auth subject identifier ("sub") of the caller.
 	/// </param>
 	/// <param name="cancellationToken">
 	///		Token used to cancel the operation.
@@ -78,10 +88,15 @@ internal sealed class ExerciseReadRepository(
 	/// </returns>
 	public Task<ExerciseDto?> GetByIdAsync(
 		Guid id,
+		string ownerSubject,
 		CancellationToken cancellationToken)
 	{
-		return dbContext.Exercises
-			.AsNoTracking()
+		ArgumentNullException.ThrowIfNull(ownerSubject);
+
+		return Visible(
+				dbContext.Exercises.AsNoTracking(),
+				ownerSubject,
+				ExerciseSource.All)
 			.Where(exercise =>
 				exercise.Id == id)
 			.Select(exercise =>
@@ -95,9 +110,46 @@ internal sealed class ExerciseReadRepository(
 					exercise.PrimaryMuscles,
 					exercise.SecondaryMuscles,
 					exercise.Instructions,
-					exercise.Category))
+					exercise.Category,
+					exercise.OwnerSubject != null))
 			.Cast<ExerciseDto?>()
 			.FirstOrDefaultAsync(cancellationToken);
+	}
+
+	/// <summary>
+	///		Narrows the exercises to those the source selects among the ones the caller can see.
+	/// </summary>
+	/// <param name="query">
+	///		The exercises to narrow.
+	/// </param>
+	/// <param name="ownerSubject">
+	///		The DM Auth subject identifier ("sub") of the caller.
+	/// </param>
+	/// <param name="source">
+	///		The catalog and the caller's own rows, the catalog rows only, or the caller's own rows only.
+	/// </param>
+	/// <returns>
+	///		The narrowed query.
+	/// </returns>
+	private static IQueryable<Exercise> Visible(
+		IQueryable<Exercise> query,
+		string ownerSubject,
+		ExerciseSource source)
+	{
+		return source switch
+		{
+			ExerciseSource.Catalog => query.Where(exercise =>
+				exercise.OwnerSubject == null),
+			ExerciseSource.Mine => query.Where(exercise =>
+				exercise.OwnerSubject == ownerSubject),
+			ExerciseSource.All => query.Where(exercise =>
+				exercise.OwnerSubject == null
+				|| exercise.OwnerSubject == ownerSubject),
+			_ => throw new ArgumentOutOfRangeException(
+				nameof(source),
+				source,
+				"The exercise source is not one of All, Catalog or Mine.")
+		};
 	}
 
 	private static IQueryable<Exercise> Filter(
@@ -107,13 +159,12 @@ internal sealed class ExerciseReadRepository(
 		if (criteria.Search is not null)
 		{
 			// EF Core sends the term as a parameter and escapes LIKE wildcards in it, so %, _ and [ match only themselves.
-			// Lowering both sides makes the match case-insensitive whatever the column's collation.
-			var search = criteria.Search.ToLowerInvariant();
+			// Neither side is case-folded: the Name column's case-insensitive, accent-sensitive collation decides the
+			// comparison, for every script, and is the only place letter case is ignored.
+			var search = criteria.Search;
 
 			query = query.Where(exercise =>
-				exercise.Name
-					.ToLower()
-					.Contains(search));
+				exercise.Name.Contains(search));
 		}
 
 		if (criteria.Muscle is not null)

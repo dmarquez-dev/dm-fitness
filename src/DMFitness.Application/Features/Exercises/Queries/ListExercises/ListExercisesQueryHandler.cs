@@ -16,7 +16,7 @@ public sealed class ListExercisesQueryHandler(
 {
 	/// <summary>
 	///		Handles the <see cref="ListExercisesQuery"/> by trimming each string filter, treating an empty or whitespace filter as absent, and returning the repository's page unchanged.
-	///		Page and page size are passed through unchanged, because the Web layer enforces their ranges.
+	///		The owner, the source, the page and the page size are passed through unchanged, because the Web layer supplies the owner and enforces the others' values.
 	/// </summary>
 	/// <param name="query">
 	///		The query carrying the filters and paging as the request supplied them.
@@ -29,11 +29,13 @@ public sealed class ListExercisesQueryHandler(
 		CancellationToken cancellationToken)
 	{
 		var criteria = new ExerciseListCriteria(
+			query.OwnerSubject,
 			Normalise(query.Search),
 			Normalise(query.Muscle),
 			Normalise(query.Equipment),
 			Normalise(query.Level),
 			Normalise(query.Category),
+			query.Source,
 			query.Page,
 			query.PageSize);
 

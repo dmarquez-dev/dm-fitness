@@ -15,7 +15,7 @@ public sealed class GetExerciseQueryHandler(
 		: IQueryHandler<GetExerciseQuery, ExerciseDto?>
 {
 	/// <summary>
-	///		Handles the <see cref="GetExerciseQuery"/> by returning the repository's exercise unchanged, or null when no exercise has the identifier.
+	///		Handles the <see cref="GetExerciseQuery"/> by passing the identifier and the owner to the repository unchanged and returning its exercise unchanged, or null when the caller can see no exercise with the identifier.
 	/// </summary>
 	/// <param name="query">
 	///		The query identifying the exercise to retrieve.
@@ -29,6 +29,7 @@ public sealed class GetExerciseQueryHandler(
 	{
 		return exerciseReadRepository.GetByIdAsync(
 			query.Id,
+			query.OwnerSubject,
 			cancellationToken);
 	}
 }
