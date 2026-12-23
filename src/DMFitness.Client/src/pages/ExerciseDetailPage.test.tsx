@@ -181,6 +181,34 @@ describe('ExerciseDetailPage', () => {
     expect(within(dialog).getByRole('button', { name: 'Delete' })).toHaveFocus()
   })
 
+  it('keeps Tab and Escape working in the confirmation after a pointer press outside its buttons', async () => {
+    const user = userEvent.setup()
+    mockExerciseApi.get.mockResolvedValue(myPress)
+
+    renderDetail(myPress.id)
+    const pageDelete = await screen.findByRole('button', { name: 'Delete' })
+    await user.click(pageDelete)
+    const dialog = screen.getByRole('alertdialog', { name: 'Delete exercise' })
+    const dialogButtons = within(dialog).getAllByRole('button')
+    // The backdrop has no role, so it is reached as the dialog's parent.
+    const backdrop = dialog.parentElement as HTMLElement
+
+    await user.click(backdrop)
+    expect(screen.getByRole('alertdialog')).toBe(dialog)
+    await user.tab()
+    expect(dialogButtons).toContain(document.activeElement)
+
+    await user.click(within(dialog).getByRole('heading', { name: 'Delete exercise' }))
+    await user.tab()
+    expect(dialogButtons).toContain(document.activeElement)
+
+    await user.click(backdrop)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(pageDelete).toHaveFocus()
+    expect(mockExerciseApi.remove).not.toHaveBeenCalled()
+  })
+
   it('deletes the exercise and returns to the list when the confirmation is accepted', async () => {
     const user = userEvent.setup()
     mockExerciseApi.get.mockResolvedValue(myPress)

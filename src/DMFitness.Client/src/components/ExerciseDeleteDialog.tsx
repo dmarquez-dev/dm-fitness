@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useId, useRef } from 'react'
+import { type KeyboardEvent, type MouseEvent, useId, useRef } from 'react'
 
 const buttonClassName =
   'min-h-6 min-w-6 rounded-md px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700'
@@ -11,8 +11,9 @@ interface ExerciseDeleteDialogProps {
   onCancel: () => void
 }
 
-// A modal confirmation. Focus starts on Cancel and stays inside the dialog (Tab wraps between its
-// two buttons); Escape cancels. The caller returns focus to whatever opened it.
+// A modal confirmation. Focus starts on Cancel, Tab wraps between its two buttons, and a pointer
+// press anywhere in the overlay outside them leaves focus where it was. Escape cancels. The caller
+// returns focus to whatever opened it.
 export function ExerciseDeleteDialog({ exerciseName, isDeleting, failed, onConfirm, onCancel }: ExerciseDeleteDialogProps) {
   const titleId = useId()
   const descriptionId = useId()
@@ -37,8 +38,18 @@ export function ExerciseDeleteDialog({ exerciseName, isDeleting, failed, onConfi
     }
   }
 
+  // A press on the backdrop or the dialog's text would otherwise move focus to the page body,
+  // where handleKeyDown no longer hears Escape or Tab.
+  function handleMouseDown(event: MouseEvent<HTMLDivElement>) {
+    if (event.target instanceof Element && event.target.closest('button')) return
+    event.preventDefault()
+  }
+
   return (
-    <div className="fixed inset-0 z-10 flex items-center justify-center bg-slate-900/50 p-4">
+    <div
+      onMouseDown={handleMouseDown}
+      className="fixed inset-0 z-10 flex items-center justify-center bg-slate-900/50 p-4"
+    >
       <div
         role="alertdialog"
         aria-modal="true"
