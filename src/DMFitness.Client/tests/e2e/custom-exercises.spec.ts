@@ -34,28 +34,18 @@ const LONG_STEP =
 const CATALOG_EXERCISE: Exercise = {
   id: '0b6f3c1e-2a44-4c1d-9f0e-1d2a3b4c5d05',
   name: LONGEST_NAME,
-  force: 'push',
-  level: 'intermediate',
-  mechanic: 'isolation',
-  equipment: 'barbell',
   primaryMuscles: ['triceps'],
   secondaryMuscles: [],
   instructions: ['Lie on a flat bench holding the bar behind your head.', 'Extend your arms over your chest.'],
-  category: 'strength',
   isCustom: false,
 }
 
 const CUSTOM_EXERCISE: Exercise = {
   id: '7d1e2f30-5b6c-4d8e-9a0b-c1d2e3f4a501',
   name: 'Banded Pull-Apart',
-  force: 'pull',
-  level: 'beginner',
-  mechanic: 'isolation',
-  equipment: 'bands',
   primaryMuscles: ['shoulders'],
   secondaryMuscles: ['middle back', 'traps'],
   instructions: ['Hold a band in front of you at shoulder height.', 'Pull it apart until it touches your chest.'],
-  category: 'strength',
   isCustom: true,
 }
 
@@ -74,19 +64,22 @@ const NEW_EXERCISE = {
   typedInstructions: '  Attach an ankle cuff to a low pulley and stand side-on to the stack.  \n\n  Raise the outside leg out to the side, then lower it slowly.\n',
   input: {
     name: 'Cable Hip Abduction',
-    force: 'pull',
-    level: 'intermediate',
-    mechanic: 'isolation',
-    equipment: 'cable',
     primaryMuscles: ['abductors', 'glutes'],
     secondaryMuscles: ['hamstrings'],
     instructions: [
       'Attach an ankle cuff to a low pulley and stand side-on to the stack.',
       'Raise the outside leg out to the side, then lower it slowly.',
     ],
-    category: 'strength',
   } satisfies ExerciseInput,
 }
+
+// The request body that filling only Name must produce: the name and every list empty.
+const NAME_ONLY_INPUT = {
+  name: 'Wall Sit',
+  primaryMuscles: [],
+  secondaryMuscles: [],
+  instructions: [],
+} satisfies ExerciseInput
 
 const EXERCISES_PATH = '/api/exercises'
 
@@ -108,12 +101,12 @@ function isExercisesUrl(url: URL) {
   return url.origin === API_ORIGIN && (url.pathname === EXERCISES_PATH || url.pathname.startsWith(`${EXERCISES_PATH}/`))
 }
 
-function summaryOf({ id, name, level, category, equipment, primaryMuscles, isCustom }: Exercise): ExerciseSummary {
-  return { id, name, level, category, equipment, primaryMuscles, isCustom }
+function summaryOf({ id, name, primaryMuscles, isCustom }: Exercise): ExerciseSummary {
+  return { id, name, primaryMuscles, isCustom }
 }
 
-function inputOf({ name, force, level, mechanic, equipment, primaryMuscles, secondaryMuscles, instructions, category }: Exercise): ExerciseInput {
-  return { name, force, level, mechanic, equipment, primaryMuscles, secondaryMuscles, instructions, category }
+function inputOf({ name, primaryMuscles, secondaryMuscles, instructions }: Exercise): ExerciseInput {
+  return { name, primaryMuscles, secondaryMuscles, instructions }
 }
 
 function byName(a: Exercise, b: Exercise) {
@@ -254,30 +247,15 @@ function confirmation(page: Page) {
 
 const form = {
   name: (page: Page) => main(page).getByRole('textbox', { name: 'Name', exact: true }),
-  choice: (page: Page, name: 'Category' | 'Equipment' | 'Force' | 'Level' | 'Mechanic') =>
-    main(page).getByRole('combobox', { name, exact: true }),
   muscle: (page: Page, group: 'Primary muscles' | 'Secondary muscles', muscle: string) =>
     main(page).getByRole('group', { name: group, exact: true }).getByRole('checkbox', { name: muscle, exact: true }),
   instructions: (page: Page) => main(page).getByRole('textbox', { name: 'Instructions', exact: true }),
 }
 
-const CHOICES = ['Level', 'Category', 'Force', 'Mechanic', 'Equipment'] as const
-
-const CHOICE_FIELDS = {
-  Level: 'level',
-  Category: 'category',
-  Force: 'force',
-  Mechanic: 'mechanic',
-  Equipment: 'equipment',
-} as const
-
 // Fills every control of the form from the new exercise.
 async function fillNewExercise(page: Page) {
   const { input, typedInstructions } = NEW_EXERCISE
   await form.name(page).fill(input.name)
-  for (const choice of CHOICES) {
-    await form.choice(page, choice).selectOption(input[CHOICE_FIELDS[choice]])
-  }
   for (const muscle of input.primaryMuscles) await form.muscle(page, 'Primary muscles', muscle).check()
   for (const muscle of input.secondaryMuscles) await form.muscle(page, 'Secondary muscles', muscle).check()
   await form.instructions(page).fill(typedInstructions)
@@ -299,11 +277,10 @@ async function expectTargetSize(control: Locator, label: string) {
   test.info().annotations.push({ type: 'target size', description: `${label}: ${box?.width} x ${box?.height}` })
 }
 
-// Every form control the contract names: Name, the five choices, each muscle checkbox in both groups,
-// Instructions, the submit button and the Cancel link.
+// Every form control the contract names: Name, each muscle checkbox in both groups, Instructions,
+// the submit button and the Cancel link.
 async function expectFormTargetSizes(page: Page, submit: 'Create exercise' | 'Save changes') {
   await expectTargetSize(form.name(page), 'Name')
-  for (const choice of CHOICES) await expectTargetSize(form.choice(page, choice), choice)
   for (const group of ['Primary muscles', 'Secondary muscles'] as const) {
     for (const muscle of EXERCISE_MUSCLES) {
       await expectTargetSize(form.muscle(page, group, muscle), `${group} ${muscle}`)
@@ -354,6 +331,24 @@ test.describe('create', () => {
     await expect(main(page).getByText('Custom', { exact: true })).toBeVisible()
   })
 
+  test('New exercise with only Name filled posts the name and three empty lists and opens the new custom exercise', async ({
+    page,
+  }) => {
+    const writes = await signedIn(page, { exercises: [CATALOG_EXERCISE] })
+    await page.goto('/exercises/new')
+    await expect(heading(page, 'New exercise')).toBeVisible()
+
+    await form.name(page).fill(NAME_ONLY_INPUT.name)
+    await main(page).getByRole('button', { name: 'Create exercise', exact: true }).click()
+
+    await expectAtPath(page, `/exercises/${CREATED_ID}`)
+    await expect(heading(page, NAME_ONLY_INPUT.name)).toBeVisible()
+    await expect(main(page).getByText('Custom', { exact: true })).toBeVisible()
+    expect(writes).toEqual([
+      { method: 'POST', path: EXERCISES_PATH, body: NAME_ONLY_INPUT, requestedWith: 'XMLHttpRequest' },
+    ])
+  })
+
   test('a 409 shows the duplicate-name message on Name and keeps every typed value', async ({ page }) => {
     const writes = await signedIn(page, { exercises: [CATALOG_EXERCISE], createStatus: 409 })
     await page.goto('/exercises/new')
@@ -367,9 +362,6 @@ test.describe('create', () => {
     await expectAtPath(page, '/exercises/new')
     const { input, typedInstructions } = NEW_EXERCISE
     await expect(form.name(page)).toHaveValue(input.name)
-    for (const choice of CHOICES) {
-      await expect(form.choice(page, choice)).toHaveValue(input[CHOICE_FIELDS[choice]])
-    }
     for (const group of ['Primary muscles', 'Secondary muscles'] as const) {
       const checked: readonly string[] = group === 'Primary muscles' ? input.primaryMuscles : input.secondaryMuscles
       for (const muscle of EXERCISE_MUSCLES) {
