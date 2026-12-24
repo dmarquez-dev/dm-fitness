@@ -62,7 +62,8 @@ public class ExerciseSchemaTests
 			TestContext.Current.CancellationToken);
 
 		// Assert
-		applied.Should().EndWith(ExerciseMigrations.RemoveExerciseAttributes);
+		applied.Should().EndWith(ExerciseMigrations.Latest);
+		applied.Should().Contain(ExerciseMigrations.RemoveExerciseAttributes);
 		columnNames.Should().BeEquivalentTo(
 		[
 			"Id",

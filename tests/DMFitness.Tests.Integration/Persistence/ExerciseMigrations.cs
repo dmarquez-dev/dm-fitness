@@ -22,12 +22,23 @@ public static class ExerciseMigrations
 	public const string AddCustomExercises = "20261223002728_AddCustomExercises";
 
 	/// <summary>
-	///		The latest migration, which reduces dbo.Exercises to a name, instructions and two muscle lists.
+	///		The migration that reduces dbo.Exercises to a name, instructions and two muscle lists.
 	/// </summary>
 	public const string RemoveExerciseAttributes = "20261223212416_RemoveExerciseAttributes";
 
 	/// <summary>
+	///		The migration after <see cref="RemoveExerciseAttributes"/>, which adds dbo.UserSettings and changes no other table.
+	/// </summary>
+	public const string AddUserSettings = "20261223235130_AddUserSettings";
+
+	/// <summary>
+	///		The latest migration, the one a migrate with no target ends at.
+	/// </summary>
+	public const string Latest = AddUserSettings;
+
+	/// <summary>
 	///		Gets the names of the columns dbo.Exercises has after <see cref="RemoveExerciseAttributes"/>, as contract C-3 lists them.
+	///		No later migration changes dbo.Exercises, so they are also its columns at <see cref="Latest"/>.
 	/// </summary>
 	public static IReadOnlyList<string> LatestColumnNames { get; } =
 	[
