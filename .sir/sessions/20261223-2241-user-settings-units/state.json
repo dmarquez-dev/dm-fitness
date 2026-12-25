@@ -1,0 +1,95 @@
+{
+  "session": "20261223-2241-user-settings-units",
+  "updatedAt": "2026-12-24T00:35:30Z",
+  "worktree": ".claude-worktrees/20261223-2241-user-settings-units",
+  "branch": "feat/user-settings-units",
+  "verification": [
+    {
+      "command": "dotnet build src/DMFitness.sln",
+      "runnable": true,
+      "probe": "Build succeeded. 0 Warning(s) 0 Error(s), exit=0"
+    },
+    {
+      "command": "dotnet test tests/DMFitness.Tests.Unit/DMFitness.Tests.Unit.csproj --no-build",
+      "runnable": true,
+      "probe": "Passed!  - Failed:     0, Passed:   199, Skipped:     0, Total:   199, Duration: 442 ms - DMFitness.Tests.Unit.dll (net10.0), exit=0"
+    },
+    {
+      "command": "dotnet test tests/DMFitness.Tests.Integration/DMFitness.Tests.Integration.csproj --no-build",
+      "runnable": true,
+      "probe": "Passed!  - Failed:     0, Passed:   250, Skipped:     0, Total:   250, Duration: 38 s - DMFitness.Tests.Integration.dll (net10.0), exit=0"
+    },
+    {
+      "command": "npm run build (src/DMFitness.Client)",
+      "runnable": true,
+      "probe": "Re-probed after npm ci (Gate 2 D1): built in 212ms, exit=0; first probe: 'tsc' is not recognized, exit=1"
+    },
+    {
+      "command": "npm run lint (src/DMFitness.Client)",
+      "runnable": true,
+      "probe": "Re-probed after npm ci (Gate 2 D1): eslint . exit=0; first probe: 'eslint' is not recognized, exit=1"
+    },
+    {
+      "command": "npx eslint src (in src/DMFitness.Client)",
+      "runnable": true,
+      "probe": "After npm ci (Gate 2 D1), run from src/DMFitness.Client: --debug linted 55 files; plain run exit=0"
+    },
+    {
+      "command": "npm test (src/DMFitness.Client)",
+      "runnable": true,
+      "probe": "Re-probed after npm ci (Gate 2 D1): Test Files 15 passed (15), Tests 131 passed (131), exit=0; first probe: 'vitest' is not recognized, exit=1"
+    },
+    {
+      "command": "npm run test:e2e (src/DMFitness.Client)",
+      "runnable": true,
+      "probe": "Re-probed at Gate 3 at the session tip 24c55b0, port 5173 free beforehand (netstat printed nothing): 62 passed (13.2s), exit=0. Earlier probe after npm ci (Gate 2 D1): DM Auth's Vite dev server held 5173 and the rerun failed on getByRole('banner') not found"
+    }
+  ],
+  "tasks": [
+    { "id": "T1", "status": "done", "revisionRounds": 0, "startRef": "b64afc014ee00650954546c3398224167bc12ecf", "commit": "80699676e85ab82d1948e34a26d190ee5a1759f7", "model": "opus" },
+    { "id": "T2", "status": "done", "revisionRounds": 0, "startRef": "80699676e85ab82d1948e34a26d190ee5a1759f7", "commit": "8449d22328b7418fcce975420e8f666bbb01fd45", "model": "opus" },
+    { "id": "T3", "status": "done", "revisionRounds": 0, "startRef": "8449d22328b7418fcce975420e8f666bbb01fd45", "commit": "24c55b06139f07fa5367b14cf2a87f4eef22f6a6", "model": "opus" },
+    { "id": "T4", "status": "done", "revisionRounds": 0, "startRef": "b64afc014ee00650954546c3398224167bc12ecf", "commit": "d13d8cf5060c1a79440153396d852e18fbd2a2e8", "model": "opus" },
+    { "id": "T5", "status": "done", "revisionRounds": 0, "startRef": "d13d8cf5060c1a79440153396d852e18fbd2a2e8", "commit": "36850378c71124ffbb6598fbfd026436a578b596", "model": "opus" },
+    { "id": "T6", "status": "done", "revisionRounds": 0, "startRef": "8449d22328b7418fcce975420e8f666bbb01fd45", "commit": "8e6144d30a57b8e4abc89c51a5a9a147a7bf45d6", "model": "opus" },
+    { "id": "T7", "status": "done", "revisionRounds": 0, "startRef": "b64afc014ee00650954546c3398224167bc12ecf", "commit": "a8386390a2ba27701b427546f3b3b839544b526c", "model": "opus" }
+  ],
+  "escalations": [
+    {
+      "id": "E1",
+      "taskId": "T3",
+      "question": "T3 criterion 5 names its demonstration as changing `maxLength: 2` to `maxLength: 3` for `WeightUnit` in the AddUserSettings migration, but that line also passes `type: \"nvarchar(2)\"`, which EF Core's SQL Server generator uses, so the injection leaves the column nvarchar(2) and the column test passes (reviewer: Passed 10 of 10). With `type: \"nvarchar(3)\", maxLength: 3` the test fails. How should criterion 5's demonstration read?",
+      "reason": "external-contract",
+      "resolved": true,
+      "answer": "Amend to change the type: T3 C5's demonstration injects `type: \"nvarchar(3)\", maxLength: 3` at the same line (option 1). Amended as A1; the reviewer's round-1 run of exactly that injection stands as C5's reviewer-reproduced demonstration.",
+      "options": [
+        {
+          "summary": "Amend T3 C5's demonstration to inject `type: \"nvarchar(3)\", maxLength: 3` at the same line, and record it reviewer-reproduced as already run",
+          "rationale": "It is the only shape of the defect that changes the database, and the shape EF Core scaffolds; the reviewer ran it and the column test failed with \"Expected field columns[4].Item3 to be 2, but found 3.\" No code changes.",
+          "evidence": { "kind": "repo", "sources": ["src/DMFitness.Infrastructure/Persistence/Migrations/20261223235130_AddUserSettings.cs:24", "tests/DMFitness.Tests.Integration/Persistence/AddUserSettingsMigrationTests.cs:58"] }
+        },
+        {
+          "summary": "Keep the wording and record C5's demonstration as not reproducible",
+          "rationale": "The test body is correct, but Gate 3 would carry a criterion with no demonstration although one is available.",
+          "evidence": { "kind": "judgment" }
+        },
+        {
+          "summary": "Add a test that runs AddUserSettings.Up into a MigrationBuilder and asserts MaxLength == 2",
+          "rationale": "Catches the literal edit, but guards a value with no effect on the schema while the explicit type is present, and tests migration code rather than behaviour, against the test discipline.",
+          "evidence": { "kind": "judgment" }
+        }
+      ]
+    }
+  ],
+  "amendments": [
+    {
+      "id": "A1",
+      "escalation": "E1",
+      "artifact": "manifest.json",
+      "before": "T3 C5: Reviewer-reproduced: change `maxLength: 2` to `maxLength: 3` for `WeightUnit` in T2's `*_AddUserSettings.cs`.",
+      "after": "T3 C5: Reviewer-reproduced: change `type: \"nvarchar(2)\", maxLength: 2` to `type: \"nvarchar(3)\", maxLength: 3` for `WeightUnit` in T2's `*_AddUserSettings.cs` (line 24 at 8449d22); the explicit `type` sets the column, so changing `maxLength` alone leaves it nvarchar(2) (amended by E1).",
+      "inFlight": []
+    }
+  ],
+  "metrics": { "userInteractions": 4, "escalationsRaised": 1, "reviewRounds": 0 }
+}

@@ -8,6 +8,7 @@ using DMFitness.Web.Common.Security;
 using DMFitness.Web.Features.Auth;
 using DMFitness.Web.Features.Exercises;
 using DMFitness.Web.Features.Health;
+using DMFitness.Web.Features.Settings;
 using DMFitness.Web.Features.Version;
 using Microsoft.Net.Http.Headers;
 using Microsoft.OpenTelemetry;
@@ -117,6 +118,7 @@ if (openApiEnabled)
 app.MapHealthEndpoints();
 app.MapAuthEndpoints();
 app.MapExerciseEndpoints();
+app.MapSettingsEndpoints();
 app.MapVersionEndpoints();
 
 app.Run();

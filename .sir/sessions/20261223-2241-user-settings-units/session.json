@@ -1,0 +1,49 @@
+{
+  "id": "20261223-2241-user-settings-units",
+  "name": "user-settings-units",
+  "scope": "standard",
+  "status": "WRAPPED",
+  "branchType": "feat",
+  "integration": "pr",
+  "brief": "Roadmap milestone 3 feature 3: per-user settings whose first setting is the weight unit, kg or lb. A settings entity keyed by the DM Auth subject, an AddUserSettings migration, GET and PUT /api/settings acting only on the caller's own record (a user with no record reads as kg, the record is created on first save, a unit other than exactly kg or lb answers 400), a Weight unit section on the existing Account page, and a tested client helper converting and formatting a kg load in the user's unit (1 lb = 0.45359237 kg exactly), ready for workout logging. No screen shows a load yet. Unit, integration, Vitest and Playwright tests; the README's migration lists and manual checks and the roadmap's milestone 3 status line are updated; one human check against a local DM Auth.",
+  "started": "2026-12-23T22:41:20Z",
+  "ended": "2026-12-25T19:39:53Z",
+  "parent": null,
+  "children": [],
+  "runs": [
+    {
+      "phase": "discuss",
+      "cc": "cf6a8b91-a376-4ad7-8b0d-ec89fa28ce58",
+      "sir": "1.0.62",
+      "started": "2026-12-23T22:41:20Z",
+      "ended": "2026-12-23T22:43:47Z",
+      "outcome": "complete"
+    },
+    {
+      "phase": "spec",
+      "cc": "3cf36395-ad98-40c7-b624-8889cae77487",
+      "sir": "1.0.62",
+      "started": "2026-12-23T22:45:14Z",
+      "ended": "2026-12-23T23:27:18Z",
+      "outcome": "complete"
+    },
+    {
+      "phase": "implement",
+      "cc": "ef46b9a0-eac2-411d-b483-1885ea9f1755",
+      "sir": "1.0.62",
+      "started": "2026-12-23T23:29:58Z",
+      "ended": "2026-12-24T00:26:11Z",
+      "outcome": "complete"
+    },
+    {
+      "phase": "review",
+      "cc": "91311f20-ad52-482b-9202-aed6944ad6cb",
+      "sir": "1.0.62",
+      "started": "2026-12-24T00:29:13Z",
+      "ended": "2026-12-25T19:39:53Z",
+      "outcome": "complete"
+    }
+  ],
+  "metrics": { "userInteractions": 4, "escalationsRaised": 1, "reviewRounds": 0 },
+  "pushed": true
+}

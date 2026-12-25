@@ -117,6 +117,30 @@ describe('AppHeader', () => {
     expect(within(nav).getByRole('link', { name: 'Exercises' })).toHaveAttribute('href', '/exercises')
   })
 
+  it('shows exactly the Exercises link to /exercises then the Account link to /account in the Main navigation when signed in', async () => {
+    mockAuthApi.me.mockResolvedValue(ada)
+
+    renderHeader()
+
+    const banner = await screen.findByRole('banner')
+    const nav = await within(banner).findByRole('navigation', { name: 'Main' })
+    const links = within(nav).getAllByRole('link')
+    expect(links).toHaveLength(2)
+    expect(links[0]).toHaveAccessibleName('Exercises')
+    expect(links[0]).toHaveAttribute('href', '/exercises')
+    expect(links[1]).toHaveAccessibleName('Account')
+    expect(links[1]).toHaveAttribute('href', '/account')
+  })
+
+  it('shows no Account link when the user is signed out', async () => {
+    mockAuthApi.me.mockResolvedValue(null)
+
+    renderHeader()
+
+    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Account' })).not.toBeInTheDocument()
+  })
+
   it('shows no Exercises link when the user is signed out', async () => {
     mockAuthApi.me.mockResolvedValue(null)
 

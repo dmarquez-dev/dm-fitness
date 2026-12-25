@@ -195,7 +195,8 @@ public class RemoveExerciseAttributesMigrationTests
 			Database.ConnectionString,
 			TestContext.Current.CancellationToken);
 
-		applied.Should().EndWith(ExerciseMigrations.RemoveExerciseAttributes);
+		applied.Should().EndWith(ExerciseMigrations.Latest);
+		applied.Should().Contain(ExerciseMigrations.RemoveExerciseAttributes);
 		columnNames.Should().BeEquivalentTo(ExerciseMigrations.LatestColumnNames);
 		rows.Should().HaveCount(CatalogSize);
 	}
